@@ -11,7 +11,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TAURI_DIR = REPO_ROOT / "desktop" / "src-tauri"
-BIN_PATH = TAURI_DIR / "target" / "release" / "betop-kbd"
+BIN_PATH = TAURI_DIR / "target" / "release" / "open-hid-hub"
 DIST_DIR = REPO_ROOT / "dist"
 
 
@@ -28,7 +28,7 @@ def main() -> None:
 
     arch = dpkg_arch()
     version = "0.1.0"
-    pkg_name = f"betop-kbd_{version}_{arch}"
+    pkg_name = f"open-hid-hub_{version}_{arch}"
     stage = DIST_DIR / f"{pkg_name}_staging"
     if stage.exists():
         shutil.rmtree(stage)
@@ -36,18 +36,18 @@ def main() -> None:
     # 1. Binary
     bin_dir = stage / "usr" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BIN_PATH, bin_dir / "betop-kbd")
-    os.chmod(bin_dir / "betop-kbd", 0o755)
+    shutil.copy2(BIN_PATH, bin_dir / "open-hid-hub")
+    os.chmod(bin_dir / "open-hid-hub", 0o755)
 
     # 2. Desktop entry & icons
     apps_dir = stage / "usr" / "share" / "applications"
     apps_dir.mkdir(parents=True, exist_ok=True)
-    (apps_dir / "betop-kbd.desktop").write_text(
+    (apps_dir / "open-hid-hub.desktop").write_text(
         "[Desktop Entry]\n"
         "Categories=Utility;HardwareSettings;\n"
         "Comment=开源跨平台键鼠驱动控制台 (USB / 2.4G / WebHID)\n"
-        "Exec=betop-kbd\n"
-        "Icon=betop-kbd\n"
+        "Exec=open-hid-hub\n"
+        "Icon=open-hid-hub\n"
         "Name=通用键鼠驱动控制台\n"
         "Name[en]=Open Peripherals Console\n"
         "Terminal=false\n"
@@ -63,29 +63,29 @@ def main() -> None:
     for src_name, dim in icon_map:
         dst_dir = stage / "usr" / "share" / "icons" / "hicolor" / dim / "apps"
         dst_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(TAURI_DIR / "icons" / src_name, dst_dir / "betop-kbd.png")
+        shutil.copy2(TAURI_DIR / "icons" / src_name, dst_dir / "open-hid-hub.png")
     svg_dir = stage / "usr" / "share" / "icons" / "hicolor" / "scalable" / "apps"
     svg_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(TAURI_DIR / "icons" / "icon.svg", svg_dir / "betop-kbd.svg")
+    shutil.copy2(TAURI_DIR / "icons" / "icon.svg", svg_dir / "open-hid-hub.svg")
 
     # 3. udev rules & hid_apple fnmode=2
     udev_dir = stage / "usr" / "lib" / "udev" / "rules.d"
     udev_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO_ROOT / "linux" / "99-betop-guofeng-kbd.rules", udev_dir / "60-betop-guofeng-kbd.rules")
+    shutil.copy2(REPO_ROOT / "linux" / "99-open-hid-hub.rules", udev_dir / "60-open-hid-hub.rules")
 
     mod_dir = stage / "usr" / "lib" / "modprobe.d"
     mod_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO_ROOT / "linux" / "hid_apple-betop.conf", mod_dir / "hid_apple-betop.conf")
+    shutil.copy2(REPO_ROOT / "linux" / "hid_apple-open-hid-hub.conf", mod_dir / "hid_apple-open-hid-hub.conf")
 
     # 4. DEBIAN control + maintainer scripts + md5sums
     deb_dir = stage / "DEBIAN"
     deb_dir.mkdir(parents=True, exist_ok=True)
     installed_kb = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file()) // 1024
     (deb_dir / "control").write_text(
-        f"Package: betop-kbd\n"
+        f"Package: open-hid-hub\n"
         f"Version: {version}\n"
         f"Architecture: {arch}\n"
-        f"Maintainer: betop-kbd contributors\n"
+        f"Maintainer: open-hid-hub contributors\n"
         f"Section: utils\n"
         f"Priority: optional\n"
         f"Installed-Size: {installed_kb}\n"

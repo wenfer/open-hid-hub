@@ -1,12 +1,12 @@
 [package]
-name = "betop-kbd"
+name = "open-hid-hub"
 version = "0.1.0"
 description = "Open-source cross-platform HID driver and desktop console for keyboards and mice"
-authors = ["betop-kbd contributors"]
+authors = ["open-hid-hub contributors"]
 edition = "2021"
 
 [lib]
-name = "betop_kbd_lib"
+name = "open_hid_hub_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

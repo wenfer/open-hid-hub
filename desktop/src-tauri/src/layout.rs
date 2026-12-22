@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 
-pub const LAYOUT_JSON: &str = include_str!("../../../betop_kbd/data/betop84_layout.json");
+pub const LAYOUT_JSON: &str = include_str!("../../../open_hid_hub/data/sonix_hfd_84_layout.json");
 
 pub fn hid_keycodes() -> HashMap<&'static str, u8> {
     HashMap::from([

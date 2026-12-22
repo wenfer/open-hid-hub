@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "betop84_layout.json"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "sonix_hfd_84_layout.json"
 
 # Standard USB HID Keyboard/Keypad Usage Page (0x07) codes
 HID_KEYCODES: dict[str, int] = {
@@ -98,7 +98,7 @@ class KeyInfo:
 
 
 class KeyboardLayout:
-    """Loaded layout and capability metadata for Betop Guofeng 84."""
+    """Loaded layout and capability metadata for Sonix/HFD 84 keyboard."""
 
     def __init__(self, raw: dict[str, Any]) -> None:
         self.raw = raw

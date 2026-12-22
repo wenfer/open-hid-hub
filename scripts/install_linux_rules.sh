@@ -9,8 +9,8 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-install -m 0644 "$REPO_ROOT/linux/99-betop-guofeng-kbd.rules" /etc/udev/rules.d/99-betop-guofeng-kbd.rules
-install -m 0644 "$REPO_ROOT/linux/hid_apple-betop.conf" /etc/modprobe.d/hid_apple-betop.conf
+install -m 0644 "$REPO_ROOT/linux/99-open-hid-hub.rules" /etc/udev/rules.d/99-open-hid-hub.rules
+install -m 0644 "$REPO_ROOT/linux/hid_apple-open-hid-hub.conf" /etc/modprobe.d/hid_apple-open-hid-hub.conf
 
 udevadm control --reload-rules
 udevadm trigger --subsystem-match=hidraw
@@ -23,4 +23,4 @@ if command -v update-initramfs >/dev/null 2>&1; then
   update-initramfs -u
 fi
 
-echo "完成！已安装 udev 规则与 hid_apple fnmode=2。可运行 'python3 -m betop_kbd detect' 验证权限。"
+echo "完成！已安装 udev 规则与 hid_apple fnmode=2。可运行 'python3 -m open_hid_hub detect' 验证权限。"

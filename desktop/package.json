@@ -1,5 +1,5 @@
 {
-  "name": "betop-kbd-desktop",
+  "name": "open-hid-hub-desktop",
   "private": true,
   "version": "0.1.0",
   "description": "Cross-platform Tauri v2 desktop console for keyboards and mice",

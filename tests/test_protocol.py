@@ -1,8 +1,8 @@
 import unittest
 
-from betop_kbd.hid_linux import MockHidTransport
-from betop_kbd.layout import KeyboardLayout
-from betop_kbd.protocol import BetopKeyboardClient
+from open_hid_hub.hid_linux import MockHidTransport
+from open_hid_hub.layout import KeyboardLayout
+from open_hid_hub.protocol import SonixKeyboardClient
 
 
 class TestProtocol(unittest.TestCase):
@@ -11,7 +11,7 @@ class TestProtocol(unittest.TestCase):
 
     def test_lighting_packet_framing_and_busy_retry(self) -> None:
         mock = MockHidTransport(busy_responses=1)
-        client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+        client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
         client.set_lighting(mode=11, brightness=5, speed=3, direction=1, color_rgb=(0x12, 0x34, 0x56), rainbow=True)
 
         # First packet retried once due to busy response -> 6 total transmissions
@@ -30,7 +30,7 @@ class TestProtocol(unittest.TestCase):
 
     def test_per_key_and_keymap_and_settings(self) -> None:
         mock = MockHidTransport()
-        client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+        client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
 
         pages = client.set_per_key_rgb({"ESC": (255, 0, 128), "F1": (0, 0, 0)})
         self.assertEqual(len(pages), 9)
@@ -50,7 +50,7 @@ class TestProtocol(unittest.TestCase):
 
     def test_macro_packet(self) -> None:
         mock = MockHidTransport()
-        client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+        client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
         pages = client.set_macros(
             [{"type": "key", "code": 0x04, "pressed": True, "delay_ms": 25}],
             macro_id=3,
@@ -63,7 +63,7 @@ class TestProtocol(unittest.TestCase):
 
     def test_lighting_off_packet(self) -> None:
         mock = MockHidTransport()
-        client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+        client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
         pages = client.set_lighting(mode=11, enabled=False)
         self.assertEqual(len(pages), 1)
         self.assertEqual(pages[0][:14], bytes(14))
@@ -71,7 +71,7 @@ class TestProtocol(unittest.TestCase):
 
     def test_24g_protocol_packets_and_checksums(self) -> None:
         mock = MockHidTransport(is_24g=True)
-        client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+        client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
 
         # Global lighting ON
         wires = client.set_lighting(mode=11, brightness=5, speed=3, direction=1, color_rgb=(0x12, 0x34, 0x56), rainbow=True)

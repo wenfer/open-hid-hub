@@ -22,16 +22,16 @@ flowchart TB
 
 | 模块 | 设计模式 | 职责说明 |
 | :--- | :--- | :--- |
-| [hid_driver_base.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/hid_driver_base.js) | 适配器 + 模板方法 | `HidTransport` 统一封装 WebHID 连接、命令串行队列、报文匹配等待与 Output/Feature 传输；`BaseKeyboardDriver` / `BaseMouseDriver` 规范生命周期与能力描述 (`getCapabilities()`)。 |
-| [plugin_manager.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/plugin_manager.js) | 插件注册表 + 评分工厂 | `DriverPluginManager` 收集自注册驱动的 WebHID Filters，并通过 `matches()` 与 `score()` 自动选择最匹配的接口与驱动实例。 |
-| [sensor_codecs.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/sensor_codecs.js) | 策略模式 (Strategy) | `SensorCodecRegistry` 管理 `Paw3311Codec`、`Paw3395Codec`、`Pmw3370Codec` 等 DPI 编解码策略，支持自动识别与动态扩展新传感器。 |
-| [runtime_utils.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/runtime_utils.js) | 观察者 + 仓储 + 单飞防抖 | `EventBus` 提供事件总线；`ProfileStore` 管理设备隔离与多槽位持久化；`SingleFlightDebouncer` 统一键盘与鼠标热重载防并发写入。 |
-| [driver_registry.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/driver_registry.js) / [mouse_registry.js](file:///home/qiuyuan/vscode/keybord/betop_kbd/static/core/mouse_registry.js) | 门面模式 (Facade) | 为 UI 提供统一会话、状态、配置读写与宏管理接口，内部委托给插件管理器与设备目录。 |
+| [hid_driver_base.js](../open_hid_hub/static/core/hid_driver_base.js) | 适配器 + 模板方法 | `HidTransport` 统一封装 WebHID 连接、命令串行队列、报文匹配等待与 Output/Feature 传输；`BaseKeyboardDriver` / `BaseMouseDriver` 规范生命周期与能力描述 (`getCapabilities()`)。 |
+| [plugin_manager.js](../open_hid_hub/static/core/plugin_manager.js) | 插件注册表 + 评分工厂 | `DriverPluginManager` 收集自注册驱动的 WebHID Filters，并通过 `matches()` 与 `score()` 自动选择最匹配的接口与驱动实例。 |
+| [sensor_codecs.js](../open_hid_hub/static/core/sensor_codecs.js) | 策略模式 (Strategy) | `SensorCodecRegistry` 管理 `Paw3311Codec`、`Paw3395Codec`、`Pmw3370Codec` 等 DPI 编解码策略，支持自动识别与动态扩展新传感器。 |
+| [runtime_utils.js](../open_hid_hub/static/core/runtime_utils.js) | 观察者 + 仓储 + 单飞防抖 | `EventBus` 提供事件总线；`ProfileStore` 管理设备隔离与多槽位持久化；`SingleFlightDebouncer` 统一键盘与鼠标热重载防并发写入。 |
+| [driver_registry.js](../open_hid_hub/static/core/driver_registry.js) / [mouse_registry.js](../open_hid_hub/static/core/mouse_registry.js) | 门面模式 (Facade) | 为 UI 提供统一会话、状态、配置读写与宏管理接口，内部委托给插件管理器与设备目录。 |
 
 ## 如何零侵入扩展新设备
 
 ### 1. 新增键盘或鼠标驱动插件
-1. 在 `betop_kbd/static/drivers/` 下新建文件，继承 `BaseKeyboardDriver` 或 `BaseMouseDriver`。
+1. 在 `open_hid_hub/static/drivers/` 下新建文件，继承 `BaseKeyboardDriver` 或 `BaseMouseDriver`。
 2. 实现静态插件元信息（`id`、`priority`、`filters`、`matches(device, profile)`、`score(device, profile)`）与设备读写方法。
 3. 文件末尾调用 `driverPluginManager.register(YourDriver)`，并在 `index.html` 引入该 `<script>`（若已有标准 VID/PID，可在 `devices/index.json` 中补充声明）。
 

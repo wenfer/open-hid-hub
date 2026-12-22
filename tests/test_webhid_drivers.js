@@ -4,16 +4,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const Keycodes = require("../betop_kbd/static/core/keycodes.js");
-const ViaLayout = require("../betop_kbd/static/core/via_layout.js");
+const Keycodes = require("../open_hid_hub/static/core/keycodes.js");
+const ViaLayout = require("../open_hid_hub/static/core/via_layout.js");
 const {
   SonixHfdDriver,
   build24gPacket,
   buildLightingPayload16,
   parseBatteryResponse,
-} = require("../betop_kbd/static/drivers/sonix_hfd.js");
-const { ViaQmkDriver, rgbToHsByte } = require("../betop_kbd/static/drivers/via_qmk.js");
-const { selectBestDevice } = require("../betop_kbd/static/core/driver_registry.js");
+} = require("../open_hid_hub/static/drivers/sonix_hfd.js");
+const { ViaQmkDriver, rgbToHsByte } = require("../open_hid_hub/static/drivers/via_qmk.js");
+const { selectBestDevice } = require("../open_hid_hub/static/core/driver_registry.js");
 const {
   CompxMouseDriver,
   buildCompxPacket,
@@ -21,12 +21,12 @@ const {
   decodeDpiValue,
   encodeDpiStage,
   decodeDpiStage,
-} = require("../betop_kbd/static/drivers/mouse_compx.js");
-const { selectBestMouseDevice, normalizeMouseConfig } = require("../betop_kbd/static/core/mouse_registry.js");
-const { EventBus, ProfileStore, SingleFlightDebouncer } = require("../betop_kbd/static/core/runtime_utils.js");
-const { BaseKeyboardDriver, BaseMouseDriver } = require("../betop_kbd/static/core/hid_driver_base.js");
-const { driverPluginManager } = require("../betop_kbd/static/core/plugin_manager.js");
-const { sensorCodecs } = require("../betop_kbd/static/core/sensor_codecs.js");
+} = require("../open_hid_hub/static/drivers/mouse_compx.js");
+const { selectBestMouseDevice, normalizeMouseConfig } = require("../open_hid_hub/static/core/mouse_registry.js");
+const { EventBus, ProfileStore, SingleFlightDebouncer } = require("../open_hid_hub/static/core/runtime_utils.js");
+const { BaseKeyboardDriver, BaseMouseDriver } = require("../open_hid_hub/static/core/hid_driver_base.js");
+const { driverPluginManager } = require("../open_hid_hub/static/core/plugin_manager.js");
+const { sensorCodecs } = require("../open_hid_hub/static/core/sensor_codecs.js");
 
 function makeMockDevice({ vendorId = 0x05ac, productId = 0x024f, productName = "Test", collections = [] }) {
   const listeners = new Map();
@@ -130,7 +130,7 @@ async function runTests() {
 
   // 4. SonixHfdDriver wired + 2.4G runtime
   const betopProfile = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../betop_kbd/static/devices/sonix-hfd-84.json"), "utf8")
+    fs.readFileSync(path.join(__dirname, "../open_hid_hub/static/devices/sonix-hfd-84.json"), "utf8")
   );
   const dev24g = makeMockDevice({
     productName: "2.4G Dongle",

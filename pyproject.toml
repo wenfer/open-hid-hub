@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "betop-kbd"
+name = "open-hid-hub"
 version = "0.1.0"
 description = "Open-source cross-platform HID driver, CLI, and WebHID console for keyboards and mice"
 readme = "README.md"
@@ -11,10 +11,10 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-betop-kbd = "betop_kbd.cli:main"
+open-hid-hub = "open_hid_hub.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["betop_kbd*"]
+include = ["open_hid_hub*"]
 
 [tool.setuptools.package-data]
-betop_kbd = ["data/*.json", "static/*", "static/core/*", "static/drivers/*", "static/devices/*"]
+open_hid_hub = ["data/*.json", "static/*", "static/core/*", "static/drivers/*", "static/devices/*"]

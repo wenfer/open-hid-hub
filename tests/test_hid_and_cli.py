@@ -5,8 +5,8 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from betop_kbd.cli import main
-from betop_kbd.hid_linux import (
+from open_hid_hub.cli import main
+from open_hid_hub.hid_linux import (
     DONGLE_REPORT_SIZE,
     DONGLE_WIRE_SIZE,
     build_24g_packet,

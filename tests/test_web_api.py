@@ -4,7 +4,7 @@ import threading
 import unittest
 import urllib.request
 
-from betop_kbd.web import create_server
+from open_hid_hub.web import create_server
 
 
 class TestWebApi(unittest.TestCase):

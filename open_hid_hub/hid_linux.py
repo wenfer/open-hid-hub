@@ -379,7 +379,7 @@ class LinuxHidrawTransport(HidTransport):
         except PermissionError as exc:
             raise PermissionError(
                 f"Permission denied opening {hidraw_path}. "
-                "Install linux/99-betop-guofeng-kbd.rules via scripts/install_linux_rules.sh."
+                "Install linux/99-open-hid-hub.rules via scripts/install_linux_rules.sh."
             ) from exc
 
     def set_feature(self, payload64: bytes) -> None:

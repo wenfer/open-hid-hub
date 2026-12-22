@@ -21,7 +21,7 @@ from .hid_linux import (
     query_battery_level,
 )
 from .layout import CONSUMER_CODES, HID_KEYCODES, MOUSE_ACTIONS, KeyboardLayout
-from .protocol import BetopKeyboardClient
+from .protocol import SonixKeyboardClient
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -129,7 +129,7 @@ class AppState:
                     use_output_report=not vendor.has_feature,
                     is_24g=vendor.use_24g_protocol,
                 ) as tr:
-                    client = BetopKeyboardClient(tr, self.layout)
+                    client = SonixKeyboardClient(tr, self.layout)
                     action_fn(client)
                 return {
                     "ok": True,
@@ -139,7 +139,7 @@ class AppState:
                 }
 
             mock = MockHidTransport()
-            client = BetopKeyboardClient(mock, self.layout, delay_ms=0)
+            client = SonixKeyboardClient(mock, self.layout, delay_ms=0)
             action_fn(client)
             return {
                 "ok": True,

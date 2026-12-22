@@ -1,6 +1,6 @@
 import unittest
 
-from betop_kbd.layout import KeyboardLayout, parse_key_target
+from open_hid_hub.layout import KeyboardLayout, parse_key_target
 
 
 class TestLayout(unittest.TestCase):

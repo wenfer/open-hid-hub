@@ -1,7 +1,7 @@
 let layoutData = null;
 let selectedKey = null;
 let activeTab = "light";
-let lightEnabled = localStorage.getItem("betop84_light_enabled") !== "false";
+let lightEnabled = localStorage.getItem("open_hid_hub_light_enabled") !== "false";
 let currentSystemMode = { effective_mode: "win", display_label: "Win 模式", display_sublabel: "Linux 适用", override: "auto" };
 const perKeyColors = {};
 const stagedKeymap = { base: {}, fn: {} };
@@ -147,7 +147,7 @@ function updateStageHeader() {
 }
 
 function syncLightUiState() {
-  localStorage.setItem("betop84_light_enabled", String(lightEnabled));
+  localStorage.setItem("open_hid_hub_light_enabled", String(lightEnabled));
   const chk = document.getElementById("light-enabled");
   const group = document.getElementById("light-params-group");
   const tray = document.getElementById("kbd-tray");

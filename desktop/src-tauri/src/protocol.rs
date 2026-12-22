@@ -50,14 +50,14 @@ pub fn build_lighting_payload16(
     payload
 }
 
-pub struct BetopKeyboardClient<'a, T: HidTransport + ?Sized> {
+pub struct SonixKeyboardClient<'a, T: HidTransport + ?Sized> {
     pub transport: &'a mut T,
     pub layout: &'a KeyboardLayout,
     pub delay_ms: u64,
     pub max_busy_retries: usize,
 }
 
-impl<'a, T: HidTransport + ?Sized> BetopKeyboardClient<'a, T> {
+impl<'a, T: HidTransport + ?Sized> SonixKeyboardClient<'a, T> {
     pub fn new(transport: &'a mut T, layout: &'a KeyboardLayout, delay_ms: Option<u64>) -> Self {
         Self {
             transport,
@@ -340,7 +340,7 @@ mod tests {
         let layout = KeyboardLayout::load().unwrap();
 
         let mut mock_usb = MockHidTransport::new(1, false);
-        let mut client_usb = BetopKeyboardClient::new(&mut mock_usb, &layout, Some(0));
+        let mut client_usb = SonixKeyboardClient::new(&mut mock_usb, &layout, Some(0));
         client_usb
             .set_lighting(11, 5, 3, 1, [0x12, 0x34, 0x56], true, true)
             .unwrap();
@@ -351,7 +351,7 @@ mod tests {
         assert_eq!(&data[14..16], &[0xAA, 0x55]);
 
         let mut mock_24g = MockHidTransport::new(0, true);
-        let mut client_24g = BetopKeyboardClient::new(&mut mock_24g, &layout, Some(0));
+        let mut client_24g = SonixKeyboardClient::new(&mut mock_24g, &layout, Some(0));
         let wires = client_24g
             .set_lighting(11, 5, 3, 1, [0x12, 0x34, 0x56], true, true)
             .unwrap();
@@ -374,7 +374,7 @@ mod tests {
     fn test_24g_per_key_keymap_macro_settings() {
         let layout = KeyboardLayout::load().unwrap();
         let mut mock = MockHidTransport::new(0, true);
-        let mut client = BetopKeyboardClient::new(&mut mock, &layout, Some(0));
+        let mut client = SonixKeyboardClient::new(&mut mock, &layout, Some(0));
 
         let mut cmap = HashMap::new();
         cmap.insert("ESC".into(), [255, 0, 128]);

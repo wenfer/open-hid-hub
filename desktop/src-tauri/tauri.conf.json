@@ -1,10 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "betop-kbd",
+  "productName": "open-hid-hub",
   "version": "0.1.0",
-  "identifier": "io.github.betop-kbd.desktop",
+  "identifier": "io.github.wenfer.openhidhub",
   "build": {
-    "frontendDist": "../../betop_kbd/static"
+    "frontendDist": "../../open_hid_hub/static"
   },
   "app": {
     "withGlobalTauri": true,
@@ -38,8 +38,8 @@
         "priority": "optional",
         "desktopTemplate": null,
         "files": {
-          "/usr/lib/udev/rules.d/60-betop-guofeng-kbd.rules": "../../linux/99-betop-guofeng-kbd.rules",
-          "/usr/lib/modprobe.d/hid_apple-betop.conf": "../../linux/hid_apple-betop.conf"
+          "/usr/lib/udev/rules.d/60-open-hid-hub.rules": "../../linux/99-open-hid-hub.rules",
+          "/usr/lib/modprobe.d/hid_apple-open-hid-hub.conf": "../../linux/hid_apple-open-hid-hub.conf"
         },
         "postInstallScript": "debian/postinst",
         "postRemoveScript": "debian/postrm"

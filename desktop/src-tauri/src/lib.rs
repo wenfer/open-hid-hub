@@ -8,7 +8,7 @@ use hid::{
     HidTransport, MockHidTransport, PlatformTransport,
 };
 use layout::KeyboardLayout;
-use protocol::BetopKeyboardClient;
+use protocol::SonixKeyboardClient;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -72,12 +72,12 @@ impl AppState {
 
     fn execute<F>(&self, action: F) -> Result<Value, String>
     where
-        F: FnOnce(&mut BetopKeyboardClient<'_, dyn HidTransport>) -> Result<Vec<Vec<u8>>, String>,
+        F: FnOnce(&mut SonixKeyboardClient<'_, dyn HidTransport>) -> Result<Vec<Vec<u8>>, String>,
     {
         if let Some(dev) = find_vendor_device().filter(|d| d.accessible) {
             let mut tr = PlatformTransport::open(&dev)?;
             let proto = if tr.is_24g() { "2.4g" } else { "usb" };
-            let mut client = BetopKeyboardClient::new(&mut tr as &mut dyn HidTransport, &self.layout, None);
+            let mut client = SonixKeyboardClient::new(&mut tr as &mut dyn HidTransport, &self.layout, None);
             let _ = action(&mut client)?;
             return Ok(serde_json::json!({
                 "ok": true,
@@ -88,7 +88,7 @@ impl AppState {
         }
 
         let mut mock = MockHidTransport::new(0, false);
-        let mut client = BetopKeyboardClient::new(&mut mock as &mut dyn HidTransport, &self.layout, Some(0));
+        let mut client = SonixKeyboardClient::new(&mut mock as &mut dyn HidTransport, &self.layout, Some(0));
         let _ = action(&mut client)?;
         let preview: Vec<String> = mock
             .sent_packets
@@ -440,7 +440,7 @@ fn reset_lighting(state: State<'_, AppState>) -> Value {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let state = AppState::new().expect("failed to initialize Betop keyboard layout");
+    let state = AppState::new().expect("failed to initialize keyboard layout");
     tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![
@@ -457,5 +457,5 @@ pub fn run() {
             reset_lighting,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Betop Guofeng 84 desktop app");
+        .expect("error while running Open HID Hub desktop app");
 }

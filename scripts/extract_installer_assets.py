@@ -13,7 +13,7 @@ from pathlib import Path
 DEFAULT_INSTALLER = Path.home() / "Downloads" / "北通国风键盘助手 Driver-1.0.0.2.exe"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REVERSE_DIR = REPO_ROOT / "reverse"
-LAYOUT_JSON_PATH = REPO_ROOT / "betop_kbd" / "data" / "betop84_layout.json"
+LAYOUT_JSON_PATH = REPO_ROOT / "open_hid_hub" / "data" / "sonix_hfd_84_layout.json"
 
 SETUP1_START = 0xCDE00
 SETUP1_END = 0x6C43AA
@@ -71,7 +71,7 @@ def extract_all(installer_path: Path = DEFAULT_INSTALLER) -> None:
 
 
 def build_layout_json(xml_text: str, lan_text: str, out_path: Path) -> dict:
-    """Parse rgb-keyboard.xml and 2052.lan into betop84_layout.json."""
+    """Parse rgb-keyboard.xml and 2052.lan into sonix_hfd_84_layout.json."""
     lan_map: dict[int, str] = {}
     for line in lan_text.splitlines():
         m = re.match(r"^\s*(\d+)=(.*)$", line)

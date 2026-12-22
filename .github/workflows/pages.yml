@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
     paths:
-      - "betop_kbd/static/**"
+      - "open_hid_hub/static/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -28,6 +28,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: betop_kbd/static
+          path: open_hid_hub/static
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -1,4 +1,4 @@
-"""Module entrypoint for `python3 -m betop_kbd`."""
+"""Module entrypoint for `python3 -m open_hid_hub`."""
 
 from __future__ import annotations
 

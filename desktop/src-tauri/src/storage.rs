@@ -72,7 +72,7 @@ pub fn profile_path() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         return std::env::var_os("APPDATA")
-            .map(|p| PathBuf::from(p).join("betop-kbd").join("profile.json"));
+            .map(|p| PathBuf::from(p).join("open-hid-hub").join("profile.json"));
     }
     #[cfg(target_os = "macos")]
     {
@@ -80,17 +80,17 @@ pub fn profile_path() -> Option<PathBuf> {
             PathBuf::from(p)
                 .join("Library")
                 .join("Application Support")
-                .join("betop-kbd")
+                .join("open-hid-hub")
                 .join("profile.json")
         });
     }
     #[cfg(target_os = "linux")]
     {
         if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
-            return Some(PathBuf::from(xdg).join("betop-kbd").join("profile.json"));
+            return Some(PathBuf::from(xdg).join("open-hid-hub").join("profile.json"));
         }
         return std::env::var_os("HOME")
-            .map(|p| PathBuf::from(p).join(".config").join("betop-kbd").join("profile.json"));
+            .map(|p| PathBuf::from(p).join(".config").join("open-hid-hub").join("profile.json"));
     }
 }
 

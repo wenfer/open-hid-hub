@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    betop_kbd_lib::run();
+    open_hid_hub_lib::run();
 }

@@ -16,7 +16,7 @@ pub fn enumerate_devices() -> Vec<HidDeviceInfo> {
             let up = d.usage_page();
             let usage = d.usage();
             let iface = d.interface_number();
-            let hid_name = d.product_string().unwrap_or("Betop Guofeng 84").to_string();
+            let hid_name = d.product_string().unwrap_or("Sonix/HFD Keyboard").to_string();
             let is_24g = hid_name.to_lowercase().contains("2.4g");
             let report_count = if up == 0xFF13 {
                 Some(REPORT_SIZE)

@@ -66,8 +66,8 @@ def make_packet(head: bytes = b"") -> bytearray:
     return pkt
 
 
-class BetopKeyboardClient:
-    """High-level protocol client for Betop Guofeng 84."""
+class SonixKeyboardClient:
+    """High-level protocol client for Sonix/HFD 84 keyboard."""
 
     def __init__(
         self,

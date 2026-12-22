@@ -18,7 +18,7 @@ from .hid_linux import (
     query_battery_level,
 )
 from .layout import KeyboardLayout
-from .protocol import BetopKeyboardClient
+from .protocol import SonixKeyboardClient
 
 
 def parse_hex_color(s: str) -> tuple[int, int, int]:
@@ -29,11 +29,11 @@ def parse_hex_color(s: str) -> tuple[int, int, int]:
     return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
 
 
-def _open_client(dry_run: bool, delay_ms: int | None = None) -> tuple[BetopKeyboardClient, MockHidTransport | None]:
+def _open_client(dry_run: bool, delay_ms: int | None = None) -> tuple[SonixKeyboardClient, MockHidTransport | None]:
     layout = KeyboardLayout.load()
     if dry_run:
         mock = MockHidTransport()
-        return BetopKeyboardClient(mock, layout, delay_ms=0 if delay_ms is None else delay_ms), mock
+        return SonixKeyboardClient(mock, layout, delay_ms=0 if delay_ms is None else delay_ms), mock
     dev = find_vendor_device()
     if dev is None:
         raise RuntimeError("未检测到支持的 Sonix/HFD (05ac:024f, 0xFF13/0xFF60) 设备。请确认有线或 2.4G 已接入。")
@@ -42,7 +42,7 @@ def _open_client(dry_run: bool, delay_ms: int | None = None) -> tuple[BetopKeybo
         use_output_report=not dev.has_feature,
         is_24g=dev.use_24g_protocol,
     )
-    return BetopKeyboardClient(transport, layout, delay_ms=delay_ms), None
+    return SonixKeyboardClient(transport, layout, delay_ms=delay_ms), None
 
 
 def cmd_detect(_args: argparse.Namespace) -> int:
@@ -204,7 +204,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="betop-kbd", description="开源跨平台键鼠驱动与控制台工具")
+    p = argparse.ArgumentParser(prog="open-hid-hub", description="开源跨平台键鼠驱动与控制台工具")
     sub = p.add_subparsers(dest="subcmd", required=True)
 
     s_det = sub.add_parser("detect", help="检测键盘 HID 接口与权限状态")
