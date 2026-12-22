@@ -31,6 +31,11 @@ function showFeedback(message, kind = "ok", rawData = null) {
 }
 
 const isTauriApp = () => Boolean(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
+const webhidRegistry =
+  window.KbdPlatform && window.KbdPlatform.DriverRegistry
+    ? new window.KbdPlatform.DriverRegistry()
+    : null;
+let backendMode = isTauriApp() ? "tauri" : "auto"; // "tauri" | "http" | "webhid"
 
 async function api(path, method = "GET", body = null) {
   if (isTauriApp()) {
@@ -48,12 +53,16 @@ async function api(path, method = "GET", body = null) {
     if (path === "/api/reset") return invoke("reset_lighting");
     throw new Error(`Unsupported Tauri IPC route: ${method} ${path}`);
   }
+  if (backendMode === "webhid" && webhidRegistry) {
+    return webhidRegistry.handleApi(path, method, body);
+  }
   const opts = { method, headers: {} };
   if (body !== null) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
@@ -155,6 +164,11 @@ function renderKeyboard() {
   const canvas = document.getElementById("kbd-canvas");
   canvas.innerHTML = "";
 
+  const isCustomCanvas = Boolean(layoutData.canvas && layoutData.canvas.width && layoutData.canvas.height);
+  const canvasW = isCustomCanvas ? layoutData.canvas.width : 703;
+  const canvasH = isCustomCanvas ? layoutData.canvas.height : 302;
+  canvas.style.aspectRatio = `${canvasW} / ${canvasH}`;
+
   const layer = document.getElementById("remap-layer").value;
   const lightRgb = hexToRgb(document.getElementById("light-color").value);
   const lightBrightness = Number(document.getElementById("light-brightness").value) / 5;
@@ -170,11 +184,13 @@ function renderKeyboard() {
     if (isSelected) cls += " selected";
     if (isFnLocked) cls += " fn-locked";
 
+    const leftPx = isCustomCanvas ? k.rect.left : k.rect.left - 71 + 20;
+    const topPx = isCustomCanvas ? k.rect.top : k.rect.top - 24 + 20;
     btn.className = cls;
-    btn.style.left = (((k.rect.left - 71 + 20) / 703) * 100).toFixed(3) + "%";
-    btn.style.top = (((k.rect.top - 24 + 20) / 302) * 100).toFixed(3) + "%";
-    btn.style.width = ((k.rect.width / 703) * 100).toFixed(3) + "%";
-    btn.style.height = ((k.rect.height / 302) * 100).toFixed(3) + "%";
+    btn.style.left = ((leftPx / canvasW) * 100).toFixed(3) + "%";
+    btn.style.top = ((topPx / canvasH) * 100).toFixed(3) + "%";
+    btn.style.width = ((k.rect.width / canvasW) * 100).toFixed(3) + "%";
+    btn.style.height = ((k.rect.height / canvasH) * 100).toFixed(3) + "%";
     const isMac = currentSystemMode && currentSystemMode.effective_mode === "mac";
     let keyLabel = k.name;
     if (isMac) {
@@ -209,12 +225,14 @@ function renderKeyboard() {
     canvas.appendChild(btn);
   }
 
-  const knob = document.createElement("div");
-  knob.className = "knob-widget";
-  knob.setAttribute("role", "img");
-  knob.setAttribute("aria-label", "物理音量旋钮");
-  knob.textContent = "旋钮";
-  canvas.appendChild(knob);
+  if (!layoutData.device || layoutData.device.has_knob !== false) {
+    const knob = document.createElement("div");
+    knob.className = "knob-widget";
+    knob.setAttribute("role", "img");
+    knob.setAttribute("aria-label", "物理音量旋钮");
+    knob.textContent = "旋钮";
+    canvas.appendChild(knob);
+  }
 }
 
 function onKeyClick(k) {
@@ -320,19 +338,61 @@ const HID_NAMES_BY_CODE = {
 
 function switchTab(nextTab) {
   activeTab = nextTab;
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
+  document.querySelectorAll("#tabs .seg-btn").forEach((btn) => {
     const isSel = btn.dataset.tab === activeTab;
     btn.classList.toggle("active", isSel);
     btn.setAttribute("aria-selected", isSel ? "true" : "false");
     btn.setAttribute("tabindex", isSel ? "0" : "-1");
   });
-  document.querySelectorAll(".panel").forEach((p) => {
+  document.querySelectorAll("#view-keyboard .panel").forEach((p) => {
     const show = p.id === "panel-" + activeTab;
     p.classList.toggle("active", show);
     p.hidden = !show;
   });
   updateStageHeader();
   renderKeyboard();
+}
+
+let activeDevice = "keyboard";
+let activeMouseTab = "dpi";
+let cachedKeyboardBrand = { title: "通用键鼠驱动", sub: "键盘 (Sonix / VIA / QMK)" };
+
+function switchDevice(nextDevice) {
+  activeDevice = nextDevice === "mouse" ? "mouse" : "keyboard";
+  document.querySelectorAll("#device-switcher .dev-switch-btn").forEach((btn) => {
+    const isSel = btn.dataset.device === activeDevice;
+    btn.classList.toggle("active", isSel);
+    btn.setAttribute("aria-selected", isSel ? "true" : "false");
+  });
+
+  document.getElementById("view-keyboard").hidden = activeDevice !== "keyboard";
+  document.getElementById("panel-mouse").hidden = activeDevice !== "mouse";
+  document.getElementById("topbar-keyboard-status").hidden = activeDevice !== "keyboard";
+  document.getElementById("topbar-mouse-status").hidden = activeDevice !== "mouse";
+
+  if (activeDevice === "mouse") {
+    refreshMouseStatus();
+  } else {
+    const titleEl = document.getElementById("brand-title");
+    const subEl = document.getElementById("brand-sub");
+    if (titleEl) titleEl.textContent = cachedKeyboardBrand.title;
+    if (subEl) subEl.textContent = cachedKeyboardBrand.sub;
+  }
+}
+
+function switchMouseTab(nextTab) {
+  activeMouseTab = nextTab;
+  document.querySelectorAll("#mouse-tabs .mouse-seg-btn").forEach((btn) => {
+    const isSel = btn.dataset.mouseTab === activeMouseTab;
+    btn.classList.toggle("active", isSel);
+    btn.setAttribute("aria-selected", isSel ? "true" : "false");
+    btn.setAttribute("tabindex", isSel ? "0" : "-1");
+  });
+  document.querySelectorAll("#panel-mouse .mouse-subpanel").forEach((p) => {
+    const show = p.id === "mouse-panel-" + activeMouseTab;
+    p.classList.toggle("active", show);
+    p.hidden = !show;
+  });
 }
 
 let lastConnectionMode = "none";
@@ -391,7 +451,55 @@ function renderSystemModePill(sysMode) {
   }
 }
 
-async function init() {
+function applyCapabilities(caps, status) {
+  if (!caps) return;
+  const tabMap = {
+    light: caps.lighting !== false,
+    perkey: caps.perKeyRgb !== false,
+    keymap: caps.keymap !== false,
+    macro: caps.macros !== false,
+    system: caps.settings !== false,
+    inspector: caps.inspector !== false,
+  };
+  for (const [tabName, visible] of Object.entries(tabMap)) {
+    const btn = document.getElementById(`tab-${tabName}`);
+    if (btn) btn.hidden = !visible;
+  }
+  if (!tabMap[activeTab]) {
+    const firstVisible = Object.keys(tabMap).find((k) => tabMap[k]) || "inspector";
+    switchTab(firstVisible);
+  }
+
+  const batPill = document.getElementById("battery-pill");
+  if (batPill) {
+    batPill.hidden = caps.battery === false && status.connection_mode === "usb" && backendMode === "webhid";
+  }
+
+  const layerSel = document.getElementById("remap-layer");
+  if (layerSel && Array.isArray(caps.layers) && caps.layers.length) {
+    layerSel.innerHTML = "";
+    for (const l of caps.layers) {
+      const opt = document.createElement("option");
+      opt.value = l.id;
+      opt.textContent = l.label;
+      layerSel.appendChild(opt);
+      if (!(l.id in stagedKeymap)) stagedKeymap[l.id] = {};
+    }
+  }
+
+  cachedKeyboardBrand = {
+    title: status.device_name || "通用键鼠驱动",
+    sub: caps.driverLabel ? `${caps.driverLabel} · WebHID / Native` : "键盘 (Sonix / VIA / QMK)",
+  };
+  if (activeDevice === "keyboard") {
+    const titleEl = document.getElementById("brand-title");
+    const subEl = document.getElementById("brand-sub");
+    if (titleEl) titleEl.textContent = cachedKeyboardBrand.title;
+    if (subEl) subEl.textContent = cachedKeyboardBrand.sub;
+  }
+}
+
+async function refreshAppState() {
   const [status, layout, profile] = await Promise.all([
     api("/api/status"),
     api("/api/layout"),
@@ -401,6 +509,7 @@ async function init() {
 
   renderSystemModePill(status.system_mode);
   renderBatteryPill(status.battery, status.connection_mode);
+  if (status.capabilities) applyCapabilities(status.capabilities, status);
 
   const sb = document.getElementById("status-bar");
   const sIcon = document.getElementById("status-icon");
@@ -409,11 +518,22 @@ async function init() {
   if (status.accessible && !status.mock_mode) {
     sb.className = "status-pill is-ok";
     sIcon.innerHTML = SVG_OK;
-    sText.textContent = `${connText} (${status.vendor_hidraw})`;
+    sText.textContent = status.vendor_hidraw ? `${connText} (${status.vendor_hidraw})` : connText;
   } else {
     sb.className = "status-pill is-warn";
     sIcon.innerHTML = SVG_WARN;
     sText.textContent = status.connected ? `${connText} · 预览模式（hidraw 需授权）` : "预览模式（未接入硬件）";
+  }
+
+  const webhidBtn = document.getElementById("btn-webhid-connect");
+  if (webhidBtn) {
+    webhidBtn.hidden = isTauriApp();
+    webhidBtn.textContent = backendMode === "webhid" && status.connected ? "切换键盘" : "连接键盘（自动识别）";
+  }
+
+  const colBox = document.getElementById("hid-collections-box");
+  if (colBox && status.hid_descriptor) {
+    colBox.textContent = JSON.stringify(status.hid_descriptor, null, 2);
   }
 
   const linuxGuide = document.getElementById("linux-guide");
@@ -426,26 +546,31 @@ async function init() {
     `（当前 <code>hid_apple fnmode=${status.hid_apple_fnmode ?? "未加载"}</code>）。`;
 
   const modeSel = document.getElementById("light-mode");
-  for (const m of layout.light_modes) {
+  modeSel.innerHTML = "";
+  for (const m of layout.light_modes || []) {
     if (m.id === 20) continue;
     const opt = document.createElement("option");
     opt.value = m.id;
     opt.textContent = `${m.id}. ${m.name}`;
     modeSel.appendChild(opt);
   }
-  modeSel.value = layout.device.light_defaults.mode;
+  if (layout.device && layout.device.light_defaults) {
+    modeSel.value = layout.device.light_defaults.mode;
+  }
 
   const debSel = document.getElementById("sys-debounce");
-  for (const d of layout.debounce_tiers) {
+  debSel.innerHTML = "";
+  for (const d of layout.debounce_tiers || []) {
     const opt = document.createElement("option");
     opt.value = d.level;
     opt.textContent = `档位 ${d.level}：${d.summary}`;
     debSel.appendChild(opt);
   }
-  debSel.value = 2;
+  if (debSel.options.length) debSel.value = 2;
 
   const tgtSel = document.getElementById("remap-target");
-  for (const item of [...layout.keycodes, ...layout.consumer_codes, ...layout.mouse_actions, "DISABLE", "DEFAULT"]) {
+  tgtSel.innerHTML = "";
+  for (const item of [...(layout.keycodes || []), ...(layout.consumer_codes || []), ...(layout.mouse_actions || []), "DISABLE", "DEFAULT"]) {
     const opt = document.createElement("option");
     opt.value = item;
     opt.textContent = item;
@@ -459,7 +584,28 @@ async function init() {
   renderMacroBuilder();
 }
 
-const tabButtons = Array.from(document.querySelectorAll(".seg-btn"));
+async function init() {
+  if (!isTauriApp() && backendMode === "auto") {
+    try {
+      const probe = await fetch("./api/status");
+      const ct = probe.headers.get("content-type") || "";
+      if (probe.ok && ct.includes("application/json")) {
+        backendMode = "http";
+      } else {
+        backendMode = "webhid";
+      }
+    } catch {
+      backendMode = "webhid";
+    }
+  }
+  if (backendMode === "webhid" && webhidRegistry) {
+    await webhidRegistry.autoReconnect().catch(() => null);
+  }
+  await initMousePanel();
+  await refreshAppState();
+}
+
+const tabButtons = Array.from(document.querySelectorAll("#tabs .seg-btn"));
 tabButtons.forEach((btn, idx) => {
   btn.onclick = () => switchTab(btn.dataset.tab);
   btn.onkeydown = (e) => {
@@ -696,7 +842,7 @@ document.getElementById("sys-osmode").onchange = async () => {
 };
 
 document.getElementById("btn-export-profile").onclick = async (e) => {
-  if (!isTauriApp()) return;
+  if (!isTauriApp() && backendMode !== "webhid") return;
   e.preventDefault();
   try {
     const profile = await api("/api/profile");
@@ -704,12 +850,12 @@ document.getElementById("btn-export-profile").onclick = async (e) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "betop84-profile.json";
+    a.download = "peripheral-profile.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showFeedback("已导出配置文件 betop84-profile.json");
+    showFeedback("已导出配置文件 peripheral-profile.json");
   } catch (err) {
     showFeedback(`导出失败：${err.message}`, "error");
   }
@@ -771,5 +917,944 @@ setInterval(async () => {
     // Ignore transient polling errors
   }
 }, 30000);
+
+function appendInspectorLog(line) {
+  const box = document.getElementById("insp-log-box");
+  if (!box) return;
+  if (box.textContent === "等待设备事件…") box.textContent = "";
+  box.textContent = `${line}\n${box.textContent}`.slice(0, 6000);
+}
+
+if (webhidRegistry) {
+  webhidRegistry.onInspectorInput((evt) => {
+    appendInspectorLog(`[IN ${evt.ts}] id=${evt.reportId} (${evt.length}B): ${evt.hex}`);
+  });
+}
+
+async function connectViaWebHid(allowAny = true) {
+  if (!webhidRegistry || !webhidRegistry.isSupported()) {
+    return showFeedback("当前浏览器不支持 WebHID，请使用桌面版 Chrome 或 Edge（HTTPS / localhost）。", "error");
+  }
+  try {
+    const drv = await webhidRegistry.requestAndConnect({ allowAny });
+    if (!drv) return;
+    backendMode = "webhid";
+    await refreshAppState();
+    const name = drv.device?.productName || "HID 键盘";
+    const vid = (drv.device?.vendorId || 0).toString(16).toUpperCase().padStart(4, "0");
+    const pid = (drv.device?.productId || 0).toString(16).toUpperCase().padStart(4, "0");
+    if (drv.id === "generic_hid") {
+      showFeedback(
+        `已连接 ${name} (${vid}:${pid})，暂未匹配已知改键/调光协议，已进入通用 HID 探测模式。`,
+        "error"
+      );
+    } else {
+      showFeedback(`已自动识别为 ${drv.label}（${drv.probeDetail || "协议匹配"}）· ${name}`);
+    }
+  } catch (err) {
+    showFeedback(`WebHID 连接失败：${err.message}`, "error");
+  }
+}
+
+document.getElementById("btn-webhid-connect").onclick = () => connectViaWebHid(true);
+document.getElementById("btn-webhid-any").onclick = () => connectViaWebHid(true);
+
+document.getElementById("btn-import-via-json").onclick = () => {
+  document.getElementById("via-json-file").click();
+};
+document.getElementById("via-json-file").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file || !webhidRegistry) return;
+  try {
+    const raw = JSON.parse(await file.text());
+    const parsed = webhidRegistry.importViaJson(raw);
+    backendMode = "webhid";
+    await refreshAppState();
+    showFeedback(`已导入 VIA 配列：${parsed.device.name} (${parsed.keys.length} 键)`);
+  } catch (err) {
+    showFeedback(`VIA JSON 解析失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("btn-insp-send").onclick = async () => {
+  if (!webhidRegistry || !webhidRegistry.activeInspector) {
+    return showFeedback("请先点击“连接键盘”或“探测任意 HID 键盘”授权设备。", "error");
+  }
+  try {
+    const res = await webhidRegistry.activeInspector.sendRawReport({
+      reportType: document.getElementById("insp-type").value,
+      reportId: Number(document.getElementById("insp-report-id").value || 0),
+      hexData: document.getElementById("insp-hex").value,
+    });
+    appendInspectorLog(`[OUT ${res.reportType}] id=${res.reportId} (${res.length}B): ${res.hex}`);
+  } catch (err) {
+    showFeedback(`报文发送失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("btn-insp-clear").onclick = () => {
+  document.getElementById("insp-log-box").textContent = "等待设备事件…";
+};
+
+// ===== Mouse WebHID Panel =====
+const mouseRegistry =
+  window.KbdPlatform && window.KbdPlatform.MouseRegistry
+    ? new window.KbdPlatform.MouseRegistry()
+    : null;
+const MOUSE_BTN_NAMES = {
+  0: "左键",
+  1: "右键",
+  2: "中键滚轮",
+  3: "后退侧键",
+  4: "前进侧键",
+  5: "DPI 键",
+};
+const MOUSE_MODE_LABELS = {
+  lp: "常规 / LP",
+  hp: "高性能 HP",
+  competitive: "竞技模式",
+};
+let selectedMouseBtn = 0;
+let mouseHydrating = false;
+const mouseDebouncer =
+  window.KbdPlatform && window.KbdPlatform.SingleFlightDebouncer
+    ? new window.KbdPlatform.SingleFlightDebouncer(
+        async () => {
+          if (!mouseRegistry || !mouseRegistry.activeDriver) return;
+          await mouseRegistry.applyConfig(mouseRegistry.config, { diffOnly: true });
+          updateMouseTelemetryStrip();
+        },
+        {
+          delayMs: 220,
+          onError: (err) => showFeedback(`鼠标参数实时写入失败：${err.message}`, "error"),
+        }
+      )
+    : null;
+
+function scheduleMouseHotReload(delayMs = 220) {
+  if (mouseHydrating || !mouseRegistry || !mouseRegistry.activeDriver || !mouseDebouncer) return;
+  const liveBox = document.getElementById("mouse-live-apply");
+  if (!liveBox || !liveBox.checked) return;
+  mouseDebouncer.schedule(undefined, delayMs);
+}
+
+function updateMouseTelemetryStrip() {
+  if (!mouseRegistry) return;
+  const cfg = mouseRegistry.config;
+  const activeStage = cfg.dpiStages?.[cfg.activeDpiIndex] || { x: 800, y: 800, color: "#00ff00" };
+  const dpiTxt = cfg.enableXY && activeStage.x !== activeStage.y
+    ? `${activeStage.x}/${activeStage.y} DPI`
+    : `${activeStage.x} DPI`;
+  document.getElementById("mouse-summary-dpi").textContent = dpiTxt;
+  document.getElementById("mouse-summary-poll").textContent = `${cfg.pollingRate || 1000} Hz`;
+  document.getElementById("mouse-summary-mode").textContent = MOUSE_MODE_LABELS[cfg.sensorMode] || "高性能 HP";
+  const ledDot = document.getElementById("mouse-dpi-led-dot");
+  if (ledDot) ledDot.setAttribute("fill", activeStage.color || "#00ff00");
+}
+
+function setPillGroupActive(containerId, attrName, valueStr) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  box.querySelectorAll(".pill-option").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset[attrName] === String(valueStr));
+  });
+}
+
+function getActiveCodecMaxDpi() {
+  const codecSel = document.getElementById("mouse-sensor-codec")?.value || "auto";
+  const resolved = codecSel === "auto" ? mouseRegistry?.config?.detectedCodec || "paw3311" : codecSel;
+  return resolved === "paw3311" ? 26000 : 30000;
+}
+
+function formatMouseBindingLabel(binding) {
+  const actions = window.KbdPlatform?.MouseDrivers?.CompxHelpers?.MOUSE_BUTTON_ACTIONS || {};
+  const mediaMap = window.KbdPlatform?.MouseDrivers?.CompxHelpers?.MEDIA_USAGES || {};
+  if (!binding) return "禁用按键";
+  if (typeof binding === "string") return actions[binding]?.label || binding;
+  if (binding.type === "preset") return actions[binding.key]?.label || binding.key;
+  if (binding.type === "fire") return `连点 ${binding.count || 2}次 (${binding.delayMs || 40}ms)`;
+  if (binding.type === "macro") {
+    const rep = binding.repeatMode === 254 ? "按住循环" : binding.repeatMode === 255 ? "切换循环" : `${binding.repeatMode || 1}次`;
+    return `宏 ${(binding.macroIndex ?? 0) + 1} · ${rep}`;
+  }
+  if (binding.type === "media") return mediaMap[binding.usage] || binding.label || "多媒体";
+  if (binding.type === "combo") return binding.label || "键盘组合键";
+  if (binding.type === "raw") {
+    const hex = (binding.bytes || []).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+    return `原厂预设 (${hex})`;
+  }
+  return "自定义功能";
+}
+
+function renderMouseDpiRows() {
+  if (!mouseRegistry) return;
+  const cfg = mouseRegistry.config;
+  const count = Math.max(1, Math.min(8, Number(document.getElementById("mouse-dpi-count").value || cfg.dpiCount)));
+  cfg.dpiCount = count;
+  if (cfg.activeDpiIndex >= count) cfg.activeDpiIndex = count - 1;
+  const maxDpi = getActiveCodecMaxDpi();
+  const independentXY = document.getElementById("mouse-xy-independent").checked;
+  cfg.enableXY = independentXY;
+
+  const activeSel = document.getElementById("mouse-active-dpi");
+  activeSel.innerHTML = "";
+  for (let i = 0; i < count; i++) {
+    const st = cfg.dpiStages[i] || { x: 800, y: 800, color: "#00ff00" };
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = independentXY && st.x !== st.y
+      ? `档位 ${i + 1} (${st.x}/${st.y} DPI)`
+      : `档位 ${i + 1} (${st.x} DPI)`;
+    activeSel.appendChild(opt);
+  }
+  activeSel.value = String(cfg.activeDpiIndex);
+
+  const list = document.getElementById("mouse-dpi-list");
+  list.innerHTML = "";
+  for (let i = 0; i < count; i++) {
+    const st = cfg.dpiStages[i] || { x: 800, y: 800, color: "#00ff00" };
+    const row = document.createElement("div");
+    row.className = "dpi-row" + (i === cfg.activeDpiIndex ? " is-active" : "");
+
+    const colorInp = document.createElement("input");
+    colorInp.type = "color";
+    colorInp.value = st.color || "#00ff00";
+    colorInp.title = `档位 ${i + 1} DPI 指示灯颜色`;
+    colorInp.onchange = () => {
+      st.color = colorInp.value;
+      updateMouseTelemetryStrip();
+      scheduleMouseHotReload();
+    };
+
+    const badge = document.createElement("span");
+    badge.className = "dpi-badge";
+    badge.textContent = i === cfg.activeDpiIndex ? `● 档位 ${i + 1}` : `档位 ${i + 1}`;
+
+    const xTag = document.createElement("span");
+    xTag.className = "dpi-axis-tag";
+    xTag.textContent = independentXY ? "X" : "";
+
+    const sliderX = document.createElement("input");
+    sliderX.type = "range";
+    sliderX.min = "50";
+    sliderX.max = String(maxDpi);
+    sliderX.step = "50";
+    sliderX.value = String(Math.min(maxDpi, st.x || 800));
+
+    const numX = document.createElement("input");
+    numX.type = "number";
+    numX.min = "50";
+    numX.max = String(maxDpi);
+    numX.step = "50";
+    numX.value = String(Math.min(maxDpi, st.x || 800));
+    numX.style.width = "84px";
+
+    const updateX = (rawVal, triggerHot) => {
+      const v = Math.max(50, Math.min(maxDpi, Math.round((Number(rawVal) || 800) / 50) * 50));
+      st.x = v;
+      if (!independentXY) st.y = v;
+      sliderX.value = String(v);
+      numX.value = String(v);
+      activeSel.options[i].textContent = independentXY && st.x !== st.y
+        ? `档位 ${i + 1} (${st.x}/${st.y} DPI)`
+        : `档位 ${i + 1} (${v} DPI)`;
+      updateMouseTelemetryStrip();
+      if (triggerHot) scheduleMouseHotReload();
+    };
+    sliderX.oninput = () => updateX(sliderX.value, false);
+    sliderX.onchange = () => updateX(sliderX.value, true);
+    numX.onchange = () => updateX(numX.value, true);
+
+    const actBtn = document.createElement("button");
+    actBtn.type = "button";
+    actBtn.className = "btn compact-btn";
+    actBtn.textContent = i === cfg.activeDpiIndex ? "已激活" : "设为当前";
+    actBtn.onclick = () => {
+      cfg.activeDpiIndex = i;
+      renderMouseDpiRows();
+      updateMouseTelemetryStrip();
+      scheduleMouseHotReload(80);
+    };
+
+    row.append(colorInp, badge, xTag, sliderX, numX, actBtn);
+
+    if (independentXY) {
+      const yWrap = document.createElement("div");
+      yWrap.className = "dpi-xy-subrow";
+      const yTag = document.createElement("span");
+      yTag.className = "dpi-axis-tag";
+      yTag.textContent = "Y";
+      const sliderY = document.createElement("input");
+      sliderY.type = "range";
+      sliderY.min = "50";
+      sliderY.max = String(maxDpi);
+      sliderY.step = "50";
+      sliderY.value = String(Math.min(maxDpi, st.y || st.x || 800));
+      const numY = document.createElement("input");
+      numY.type = "number";
+      numY.min = "50";
+      numY.max = String(maxDpi);
+      numY.step = "50";
+      numY.value = String(Math.min(maxDpi, st.y || st.x || 800));
+      numY.style.width = "84px";
+
+      const updateY = (rawVal, triggerHot) => {
+        const v = Math.max(50, Math.min(maxDpi, Math.round((Number(rawVal) || 800) / 50) * 50));
+        st.y = v;
+        sliderY.value = String(v);
+        numY.value = String(v);
+        activeSel.options[i].textContent = `档位 ${i + 1} (${st.x}/${st.y} DPI)`;
+        updateMouseTelemetryStrip();
+        if (triggerHot) scheduleMouseHotReload();
+      };
+      sliderY.oninput = () => updateY(sliderY.value, false);
+      sliderY.onchange = () => updateY(sliderY.value, true);
+      numY.onchange = () => updateY(numY.value, true);
+      yWrap.append(yTag, sliderY, numY);
+      row.appendChild(yWrap);
+    }
+    list.appendChild(row);
+  }
+  updateMouseTelemetryStrip();
+}
+
+function syncMouseButtonEditorFromSlot(btnIdx) {
+  if (!mouseRegistry) return;
+  const binding = mouseRegistry.config.buttons?.[btnIdx] || { type: "preset", key: "LEFT" };
+  const catSel = document.getElementById("mouse-btn-category");
+  const cat = binding.type === "raw" ? "preset" : binding.type || "preset";
+  catSel.value = cat;
+
+  document.getElementById("mouse-btn-action").hidden = cat !== "preset";
+  document.getElementById("mouse-btn-fire-group").hidden = cat !== "fire";
+  document.getElementById("mouse-btn-combo-group").hidden = cat !== "combo";
+  document.getElementById("mouse-btn-media-group").hidden = cat !== "media";
+  document.getElementById("mouse-btn-macro-group").hidden = cat !== "macro";
+
+  if (cat === "preset" && binding.key) {
+    document.getElementById("mouse-btn-action").value = binding.key;
+  } else if (cat === "fire") {
+    document.getElementById("mouse-fire-count").value = String(binding.count || 3);
+    document.getElementById("mouse-fire-delay").value = String(binding.delayMs || 40);
+  } else if (cat === "combo") {
+    document.getElementById("mouse-combo-input").value = binding.label || "";
+  } else if (cat === "media" && binding.usage) {
+    document.getElementById("mouse-media-select").value = String(binding.usage);
+  } else if (cat === "macro") {
+    document.getElementById("mouse-bind-macro-slot").value = String(binding.macroIndex ?? 0);
+    document.getElementById("mouse-bind-macro-repeat").value = String(binding.repeatMode ?? 254);
+  }
+}
+
+function renderMouseMacroSteps() {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  const macro = mouseRegistry.config.macros?.[slot] || { name: `Macro ${slot + 1}`, steps: [] };
+  mouseRegistry.config.macros = mouseRegistry.config.macros || {};
+  mouseRegistry.config.macros[slot] = macro;
+  document.getElementById("mouse-macro-name").value = macro.name || `Macro ${slot + 1}`;
+
+  const box = document.getElementById("mouse-macro-steps");
+  box.innerHTML = "";
+  if (!macro.steps.length) {
+    box.innerHTML = '<div class="muted-note" style="padding:12px">暂无宏步骤，请点击上方按钮添加鼠标点击或键盘按键。</div>';
+    return;
+  }
+  macro.steps.forEach((step, idx) => {
+    const row = document.createElement("div");
+    row.className = "macro-row";
+    const num = document.createElement("span");
+    num.className = "macro-idx";
+    num.textContent = `#${idx + 1}`;
+
+    const kindSel = document.createElement("select");
+    kindSel.innerHTML = '<option value="mouse">鼠标键</option><option value="key">键盘键</option>';
+    kindSel.value = step.kind === "mouse" ? "mouse" : "key";
+    kindSel.onchange = () => {
+      step.kind = kindSel.value;
+      step.code = step.kind === "mouse" ? 1 : 4;
+      renderMouseMacroSteps();
+    };
+
+    const actSel = document.createElement("select");
+    actSel.innerHTML = '<option value="down">按下</option><option value="up">抬起</option>';
+    actSel.value = step.action === "up" ? "up" : "down";
+    actSel.onchange = () => { step.action = actSel.value; };
+
+    const codeSel = document.createElement("select");
+    if (step.kind === "mouse") {
+      codeSel.innerHTML = '<option value="1">左键</option><option value="2">右键</option><option value="4">中键</option><option value="8">后退</option><option value="16">前进</option>';
+      codeSel.value = String(step.code || 1);
+      codeSel.onchange = () => { step.code = Number(codeSel.value); };
+    } else {
+      for (const [label, code] of Object.entries(window.KbdPlatform?.Keycodes?.HID_KEY_NAME_TO_CODE || { A: 4, SPACE: 44, ENTER: 40 })) {
+        const opt = document.createElement("option");
+        opt.value = String(code);
+        opt.textContent = label;
+        codeSel.appendChild(opt);
+      }
+      codeSel.value = String(step.code || 4);
+      codeSel.onchange = () => { step.code = Number(codeSel.value); };
+    }
+
+    const delayInp = document.createElement("input");
+    delayInp.type = "number";
+    delayInp.min = "0";
+    delayInp.max = "65535";
+    delayInp.value = String(step.delayMs ?? 20);
+    delayInp.style.width = "76px";
+    delayInp.onchange = () => { step.delayMs = Math.max(0, Math.min(65535, Number(delayInp.value) || 0)); };
+
+    const msLabel = document.createElement("span");
+    msLabel.className = "muted-note";
+    msLabel.textContent = "ms";
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn danger compact-btn";
+    delBtn.textContent = "删除";
+    delBtn.onclick = () => {
+      macro.steps.splice(idx, 1);
+      renderMouseMacroSteps();
+    };
+
+    row.append(num, kindSel, actSel, codeSel, delayInp, msLabel, delBtn);
+    box.appendChild(row);
+  });
+}
+
+function syncMouseFormFromConfig() {
+  if (!mouseRegistry) return;
+  mouseHydrating = true;
+  try {
+    const cfg = mouseRegistry.config;
+    document.getElementById("mouse-polling").value = String(cfg.pollingRate || 1000);
+    setPillGroupActive("mouse-polling-pills", "poll", cfg.pollingRate || 1000);
+
+    document.getElementById("mouse-dpi-count").value = String(cfg.dpiCount || 4);
+    document.getElementById("mouse-sensor-codec").value = cfg.sensorCodec || "auto";
+    document.getElementById("mouse-xy-independent").checked = Boolean(cfg.enableXY);
+
+    setPillGroupActive("mouse-perf-mode", "perf", cfg.sensorMode || "hp");
+    document.getElementById("mouse-lod").value = String(cfg.lodMm || 1);
+    setPillGroupActive("mouse-lod-pills", "lod", cfg.lodMm || 1);
+
+    const deb = cfg.debounceMs ?? 8;
+    document.getElementById("mouse-debounce").value = String(deb);
+    document.getElementById("mouse-debounce-val").textContent = String(deb);
+    setPillGroupActive("mouse-debounce-presets", "deb", deb);
+
+    const sleepSel = document.getElementById("mouse-sleep");
+    const targetSleep = String(cfg.sleepSeconds || 60);
+    if (!Array.from(sleepSel.options).some((o) => o.value === targetSleep)) {
+      const opt = document.createElement("option");
+      opt.value = targetSleep;
+      opt.textContent = `${targetSleep} 秒`;
+      sleepSel.appendChild(opt);
+    }
+    sleepSel.value = targetSleep;
+
+    document.getElementById("mouse-deep-sleep").value = String(cfg.deepSleepVal ?? 6);
+    document.getElementById("mouse-motionsync").checked = Boolean(cfg.motionSync);
+    document.getElementById("mouse-anglesnap").checked = Boolean(cfg.angleSnap);
+    document.getElementById("mouse-ripple").checked = Boolean(cfg.rippleControl);
+    document.getElementById("mouse-led-off-moving").checked = Boolean(cfg.ledOffMoving);
+
+    document.getElementById("mouse-dpiled-mode").value = String(cfg.dpiLed?.mode ?? 1);
+    document.getElementById("mouse-dpiled-bri").value = String(cfg.dpiLed?.brightness ?? 128);
+    document.getElementById("mouse-dpiled-speed").value = String(cfg.dpiLed?.speed ?? 3);
+
+    setPillGroupActive("mouse-profile-slots", "slot", mouseRegistry.profileSlot || 0);
+    renderMouseDpiRows();
+    selectMouseButton(selectedMouseBtn);
+    renderMouseMacroSteps();
+  } finally {
+    mouseHydrating = false;
+  }
+}
+
+function renderMouseButtonSummary() {
+  const box = document.getElementById("mouse-btn-summary");
+  if (!box || !mouseRegistry) return;
+  box.innerHTML = "";
+  for (let i = 0; i < 6; i++) {
+    const actLabel = formatMouseBindingLabel(mouseRegistry.config.buttons?.[i]);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "mouse-btn-card" + (selectedMouseBtn === i ? " is-selected" : "");
+    card.innerHTML = `<span class="mouse-btn-card-name">${MOUSE_BTN_NAMES[i]}</span><span class="mouse-btn-card-act">${actLabel}</span>`;
+    card.onclick = () => selectMouseButton(i);
+    box.appendChild(card);
+  }
+}
+
+function selectMouseButton(btnIdx) {
+  selectedMouseBtn = btnIdx;
+  document.querySelectorAll(".mouse-zone").forEach((el) => {
+    el.classList.toggle("is-selected", Number(el.dataset.mouseBtn) === btnIdx);
+  });
+  document.getElementById("mouse-selected-btn").textContent = MOUSE_BTN_NAMES[btnIdx] || `按键 ${btnIdx}`;
+  syncMouseButtonEditorFromSlot(btnIdx);
+  renderMouseButtonSummary();
+}
+
+async function refreshMouseStatus() {
+  if (!mouseRegistry) return;
+  const st = await mouseRegistry.getStatus();
+  const pill = document.getElementById("mouse-status-pill");
+  const batPill = document.getElementById("mouse-battery-pill");
+  const fwPill = document.getElementById("mouse-fw-pill");
+  if (st.connected) {
+    pill.className = "status-pill is-ok";
+    pill.textContent = `${st.driverLabel} · ${st.productName} (${st.vidPid})`;
+  } else {
+    pill.className = "status-pill is-warn";
+    pill.textContent = "未连接鼠标（预览模式）";
+  }
+  if (st.deviceInfo && st.deviceInfo.fwMain) {
+    fwPill.hidden = false;
+    fwPill.textContent = st.deviceInfo.fwSub
+      ? `FW ${st.deviceInfo.fwMain} / ${st.deviceInfo.fwSub}`
+      : `FW ${st.deviceInfo.fwMain}`;
+  } else {
+    fwPill.hidden = true;
+  }
+  if (st.battery && st.battery.available) {
+    batPill.hidden = false;
+    const volt = st.battery.voltageV ? ` · ${st.battery.voltageV}V` : "";
+    batPill.textContent = st.battery.charging
+      ? `鼠标 ${st.battery.level}% 充电中${volt}`
+      : `鼠标 ${st.battery.level}%${volt}`;
+  } else {
+    batPill.hidden = true;
+  }
+  if (activeDevice === "mouse") {
+    const titleEl = document.getElementById("brand-title");
+    const subEl = document.getElementById("brand-sub");
+    if (titleEl) titleEl.textContent = st.connected ? st.productName : "通用鼠标驱动";
+    if (subEl) subEl.textContent = st.connected ? `${st.driverLabel} · WebHID` : "Compx 游戏鼠标 · 通用 HID 鼠标";
+  }
+}
+
+async function initMousePanel() {
+  if (!mouseRegistry) return;
+  const actSel = document.getElementById("mouse-btn-action");
+  const actions = window.KbdPlatform?.MouseDrivers?.CompxHelpers?.MOUSE_BUTTON_ACTIONS || {};
+  actSel.innerHTML = "";
+  for (const [k, v] of Object.entries(actions)) {
+    const opt = document.createElement("option");
+    opt.value = k;
+    opt.textContent = v.label;
+    actSel.appendChild(opt);
+  }
+
+  const mediaSel = document.getElementById("mouse-media-select");
+  const mediaMap = window.KbdPlatform?.MouseDrivers?.CompxHelpers?.MEDIA_USAGES || {};
+  mediaSel.innerHTML = "";
+  for (const [usage, label] of Object.entries(mediaMap)) {
+    const opt = document.createElement("option");
+    opt.value = usage;
+    opt.textContent = label;
+    mediaSel.appendChild(opt);
+  }
+
+  const codecSel = document.getElementById("mouse-sensor-codec");
+  if (codecSel && mouseRegistry.getAvailableCodecs) {
+    codecSel.innerHTML = '<option value="auto">传感器编码：自动识别</option>';
+    for (const c of mouseRegistry.getAvailableCodecs()) {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.label;
+      codecSel.appendChild(opt);
+    }
+  }
+
+  const hostOs = navigator.userAgent.toLowerCase().includes("linux") ? "Linux" : "Other";
+  const mGuide = document.getElementById("mouse-linux-guide");
+  if (mGuide) mGuide.hidden = hostOs !== "Linux";
+
+  mouseRegistry.onDeviceStatusChanged(async () => {
+    if (!mouseRegistry.activeDriver) return;
+    await mouseRegistry.readConfig().catch(() => null);
+    syncMouseFormFromConfig();
+    await refreshMouseStatus();
+  });
+
+  await mouseRegistry.autoReconnect().catch(() => null);
+  if (mouseRegistry.activeDriver?.getCapabilities?.().readConfig) {
+    await mouseRegistry.readConfig().catch(() => null);
+  }
+  syncMouseFormFromConfig();
+  await refreshMouseStatus();
+}
+
+document.querySelectorAll("#device-switcher .dev-switch-btn").forEach((btn) => {
+  btn.onclick = () => switchDevice(btn.dataset.device);
+});
+document.querySelectorAll("#mouse-tabs .mouse-seg-btn").forEach((btn) => {
+  btn.onclick = () => switchMouseTab(btn.dataset.mouseTab);
+});
+
+document.querySelectorAll(".mouse-zone").forEach((el) => {
+  el.onclick = () => selectMouseButton(Number(el.dataset.mouseBtn));
+  el.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectMouseButton(Number(el.dataset.mouseBtn));
+    }
+  };
+});
+
+document.getElementById("mouse-polling-pills").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-option");
+  if (!btn || !mouseRegistry) return;
+  const poll = Number(btn.dataset.poll);
+  mouseRegistry.config.pollingRate = poll;
+  document.getElementById("mouse-polling").value = String(poll);
+  setPillGroupActive("mouse-polling-pills", "poll", poll);
+  updateMouseTelemetryStrip();
+  scheduleMouseHotReload(80);
+});
+
+document.getElementById("mouse-perf-mode").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-option");
+  if (!btn || !mouseRegistry) return;
+  mouseRegistry.config.sensorMode = btn.dataset.perf;
+  setPillGroupActive("mouse-perf-mode", "perf", btn.dataset.perf);
+  updateMouseTelemetryStrip();
+  scheduleMouseHotReload(80);
+});
+
+document.getElementById("mouse-lod-pills").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-option");
+  if (!btn || !mouseRegistry) return;
+  const lod = Number(btn.dataset.lod);
+  mouseRegistry.config.lodMm = lod;
+  document.getElementById("mouse-lod").value = String(lod);
+  setPillGroupActive("mouse-lod-pills", "lod", lod);
+  scheduleMouseHotReload(80);
+});
+
+document.getElementById("mouse-debounce").oninput = (e) => {
+  const v = Number(e.target.value);
+  document.getElementById("mouse-debounce-val").textContent = String(v);
+  setPillGroupActive("mouse-debounce-presets", "deb", v);
+  if (mouseRegistry) mouseRegistry.config.debounceMs = v;
+};
+document.getElementById("mouse-debounce").onchange = () => scheduleMouseHotReload();
+document.getElementById("mouse-debounce-presets").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-option");
+  if (!btn || !mouseRegistry) return;
+  const v = Number(btn.dataset.deb);
+  mouseRegistry.config.debounceMs = v;
+  document.getElementById("mouse-debounce").value = String(v);
+  document.getElementById("mouse-debounce-val").textContent = String(v);
+  setPillGroupActive("mouse-debounce-presets", "deb", v);
+  scheduleMouseHotReload(80);
+});
+
+document.getElementById("mouse-dpi-count").onchange = () => {
+  renderMouseDpiRows();
+  scheduleMouseHotReload();
+};
+document.getElementById("mouse-active-dpi").onchange = (e) => {
+  if (!mouseRegistry) return;
+  mouseRegistry.config.activeDpiIndex = Number(e.target.value);
+  renderMouseDpiRows();
+  scheduleMouseHotReload(80);
+};
+document.getElementById("mouse-xy-independent").onchange = () => {
+  renderMouseDpiRows();
+  scheduleMouseHotReload();
+};
+document.getElementById("mouse-sensor-codec").onchange = async (e) => {
+  if (!mouseRegistry) return;
+  mouseRegistry.config.sensorCodec = e.target.value;
+  if (mouseRegistry.activeDriver?.getCapabilities?.().readConfig) {
+    await mouseRegistry.readConfig().catch(() => null);
+    syncMouseFormFromConfig();
+  } else {
+    renderMouseDpiRows();
+  }
+};
+
+["mouse-sleep", "mouse-deep-sleep", "mouse-motionsync", "mouse-anglesnap", "mouse-ripple", "mouse-led-off-moving", "mouse-dpiled-mode", "mouse-dpiled-bri", "mouse-dpiled-speed"].forEach((id) => {
+  document.getElementById(id).onchange = () => {
+    if (!mouseRegistry) return;
+    const cfg = mouseRegistry.config;
+    cfg.sleepSeconds = Number(document.getElementById("mouse-sleep").value);
+    cfg.deepSleepVal = Number(document.getElementById("mouse-deep-sleep").value);
+    cfg.motionSync = document.getElementById("mouse-motionsync").checked;
+    cfg.angleSnap = document.getElementById("mouse-anglesnap").checked;
+    cfg.rippleControl = document.getElementById("mouse-ripple").checked;
+    cfg.ledOffMoving = document.getElementById("mouse-led-off-moving").checked;
+    cfg.dpiLed = {
+      ...cfg.dpiLed,
+      mode: Number(document.getElementById("mouse-dpiled-mode").value),
+      brightness: Number(document.getElementById("mouse-dpiled-bri").value),
+      speed: Number(document.getElementById("mouse-dpiled-speed").value),
+    };
+    scheduleMouseHotReload();
+  };
+});
+
+document.getElementById("mouse-btn-category").onchange = (e) => {
+  const cat = e.target.value;
+  document.getElementById("mouse-btn-action").hidden = cat !== "preset";
+  document.getElementById("mouse-btn-fire-group").hidden = cat !== "fire";
+  document.getElementById("mouse-btn-combo-group").hidden = cat !== "combo";
+  document.getElementById("mouse-btn-media-group").hidden = cat !== "media";
+  document.getElementById("mouse-btn-macro-group").hidden = cat !== "macro";
+};
+
+document.getElementById("btn-mouse-stage-btn").onclick = () => {
+  if (!mouseRegistry) return;
+  const cat = document.getElementById("mouse-btn-category").value;
+  let nextBinding;
+  if (cat === "preset") {
+    nextBinding = { type: "preset", key: document.getElementById("mouse-btn-action").value };
+  } else if (cat === "fire") {
+    nextBinding = {
+      type: "fire",
+      count: Math.max(2, Math.min(255, Number(document.getElementById("mouse-fire-count").value) || 3)),
+      delayMs: Math.max(5, Math.min(255, Number(document.getElementById("mouse-fire-delay").value) || 40)),
+    };
+  } else if (cat === "combo") {
+    const rawCombo = document.getElementById("mouse-combo-input").value.trim();
+    const parsed = window.KbdPlatform?.Keycodes?.parseKeyTarget?.(rawCombo);
+    if (!parsed || parsed.kind === "none") {
+      return showFeedback("请输入有效按键或组合键，如 CTRL+C、ALT+TAB、F5。", "error");
+    }
+    nextBinding = {
+      type: "combo",
+      modMask: parsed.mod_mask || 0,
+      keycode: parsed.code || 0,
+      label: rawCombo.toUpperCase(),
+    };
+  } else if (cat === "media") {
+    const usage = Number(document.getElementById("mouse-media-select").value);
+    const mediaMap = window.KbdPlatform?.MouseDrivers?.CompxHelpers?.MEDIA_USAGES || {};
+    nextBinding = { type: "media", usage, label: mediaMap[usage] || "多媒体" };
+  } else if (cat === "macro") {
+    nextBinding = {
+      type: "macro",
+      macroIndex: Number(document.getElementById("mouse-bind-macro-slot").value) || 0,
+      repeatMode: Number(document.getElementById("mouse-bind-macro-repeat").value) || 254,
+    };
+  }
+  mouseRegistry.config.buttons = mouseRegistry.config.buttons || {};
+  mouseRegistry.config.buttons[selectedMouseBtn] = nextBinding;
+  renderMouseButtonSummary();
+  showFeedback(`已更新鼠标按键：${MOUSE_BTN_NAMES[selectedMouseBtn]} → ${formatMouseBindingLabel(nextBinding)}`);
+  scheduleMouseHotReload(80);
+};
+
+document.getElementById("mouse-macro-slot").onchange = () => renderMouseMacroSteps();
+document.getElementById("mouse-macro-name").onchange = (e) => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  mouseRegistry.config.macros[slot].name = e.target.value.trim() || `Macro ${slot + 1}`;
+};
+document.getElementById("btn-mouse-macro-add-mouse").onclick = () => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  mouseRegistry.config.macros[slot].steps.push(
+    { kind: "mouse", action: "down", code: 1, delayMs: 20 },
+    { kind: "mouse", action: "up", code: 1, delayMs: 20 }
+  );
+  renderMouseMacroSteps();
+};
+document.getElementById("btn-mouse-macro-add-key").onclick = () => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  mouseRegistry.config.macros[slot].steps.push(
+    { kind: "key", action: "down", code: 4, delayMs: 20 },
+    { kind: "key", action: "up", code: 4, delayMs: 20 }
+  );
+  renderMouseMacroSteps();
+};
+document.getElementById("btn-mouse-macro-clear").onclick = () => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  mouseRegistry.config.macros[slot].steps = [];
+  renderMouseMacroSteps();
+};
+document.getElementById("btn-mouse-macro-read").onclick = async () => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  try {
+    await mouseRegistry.readMacro(slot);
+    renderMouseMacroSteps();
+    showFeedback(`已从鼠标读取宏槽位 ${slot + 1}。`);
+  } catch (err) {
+    showFeedback(`读取鼠标宏失败：${err.message}`, "error");
+  }
+};
+document.getElementById("btn-mouse-macro-write").onclick = async () => {
+  if (!mouseRegistry) return;
+  const slot = Number(document.getElementById("mouse-macro-slot").value || 0);
+  const macro = mouseRegistry.config.macros?.[slot];
+  try {
+    const res = await mouseRegistry.writeMacro(slot, macro);
+    showFeedback(
+      res.mode === "mock"
+        ? `已暂存宏槽位 ${slot + 1}（未连接鼠标）`
+        : `宏槽位 ${slot + 1} 写入成功 (${res.stepCount} 步, ${res.packet_count} 包)`
+    );
+  } catch (err) {
+    showFeedback(`写入鼠标宏失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("mouse-profile-slots").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".pill-option");
+  if (!btn || !mouseRegistry) return;
+  const slot = Number(btn.dataset.slot);
+  try {
+    await mouseRegistry.switchProfileSlot(slot);
+    syncMouseFormFromConfig();
+    showFeedback(`已切换到配置方案 ${slot + 1}。`);
+  } catch (err) {
+    showFeedback(`切换配置方案失败：${err.message}`, "error");
+  }
+});
+
+document.getElementById("btn-mouse-export").onclick = () => {
+  if (!mouseRegistry) return;
+  const data = mouseRegistry.exportProfile();
+  const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mouse-profile-slot${mouseRegistry.profileSlot + 1}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showFeedback(`已导出 ${a.download}`);
+};
+document.getElementById("btn-mouse-import").onclick = () => {
+  document.getElementById("mouse-import-file").click();
+};
+document.getElementById("mouse-import-file").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file || !mouseRegistry) return;
+  try {
+    const raw = JSON.parse(await file.text());
+    await mouseRegistry.importProfile(raw);
+    syncMouseFormFromConfig();
+    showFeedback("已导入鼠标配置并应用。");
+  } catch (err) {
+    showFeedback(`导入鼠标配置失败：${err.message}`, "error");
+  }
+};
+document.getElementById("btn-mouse-factory-reset").onclick = async () => {
+  if (!mouseRegistry || !window.confirm("确定向鼠标发送硬件恢复出厂指令 (cmd 0x09) 吗？")) return;
+  try {
+    await mouseRegistry.factoryReset();
+    syncMouseFormFromConfig();
+    showFeedback("鼠标已执行硬件恢复出厂设置。");
+  } catch (err) {
+    showFeedback(`硬件恢复出厂失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("mouse-battery-pill").onclick = async () => {
+  await refreshMouseStatus();
+  const txt = document.getElementById("mouse-battery-pill").textContent;
+  showFeedback(`已刷新鼠标状态：${txt}`);
+};
+
+async function connectMouseWebHid() {
+  if (!mouseRegistry) return;
+  try {
+    const drv = await mouseRegistry.requestAndConnect({ allowAny: true });
+    if (!drv) return;
+    if (drv.getCapabilities?.().readConfig) await mouseRegistry.readConfig().catch(() => null);
+    syncMouseFormFromConfig();
+    await refreshMouseStatus();
+    const name = drv.device?.productName || "HID 鼠标";
+    const vid = (drv.device?.vendorId || 0).toString(16).toUpperCase().padStart(4, "0");
+    const pid = (drv.device?.productId || 0).toString(16).toUpperCase().padStart(4, "0");
+    if (drv.id === "generic_mouse") {
+      showFeedback(
+        `已连接 ${name} (${vid}:${pid})，暂未匹配已知鼠标写入协议，已进入通用模式（支持实时测回报率）。`,
+        "error"
+      );
+    } else {
+      const codec = mouseRegistry.config?.detectedCodec?.toUpperCase() || "";
+      const codecPart = codec ? ` · ${codec}` : "";
+      showFeedback(`已自动识别为 ${drv.label}（${drv.probeDetail || "协议匹配"}${codecPart}）· ${name}`);
+    }
+  } catch (err) {
+    showFeedback(`连接鼠标失败：${err.message}`, "error");
+  }
+}
+
+document.getElementById("btn-mouse-connect").onclick = () => connectMouseWebHid();
+document.getElementById("btn-mouse-any").onclick = () => connectMouseWebHid();
+
+document.getElementById("btn-mouse-read").onclick = async () => {
+  if (!mouseRegistry || !mouseRegistry.activeDriver) {
+    return showFeedback("请先点击“连接鼠标 (WebHID)”。", "error");
+  }
+  try {
+    const cfg = await mouseRegistry.readConfig();
+    if (!cfg) return showFeedback("当前通用鼠标不支持读取板载配置。", "error");
+    syncMouseFormFromConfig();
+    await refreshMouseStatus();
+    showFeedback("已从鼠标读取当前板载配置。");
+  } catch (err) {
+    showFeedback(`读取鼠标配置失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("btn-mouse-apply").onclick = async () => {
+  if (!mouseRegistry) return;
+  try {
+    const res = await mouseRegistry.applyConfig(mouseRegistry.config, { diffOnly: false });
+    if (res.mode === "hardware") {
+      showFeedback(`鼠标配置写入成功 (${res.driver}, ${res.packet_count} 包)`, "ok", res);
+    } else {
+      showFeedback(res.note || "已保存至本地浏览器预览", "ok", res);
+    }
+  } catch (err) {
+    showFeedback(`写入鼠标配置失败：${err.message}`, "error");
+  }
+};
+
+document.getElementById("btn-mouse-reset").onclick = async () => {
+  if (!mouseRegistry || !window.confirm("确定恢复鼠标默认参数吗？")) return;
+  const res = await mouseRegistry.resetConfig();
+  syncMouseFormFromConfig();
+  showFeedback(res.mode === "hardware" ? "已恢复鼠标默认参数并写入。" : "已恢复默认参数预览。", "ok", res);
+};
+
+// Live mouse polling rate tester
+let hzEvents = [];
+let hzPeak = 0;
+const hzPad = document.getElementById("mouse-hz-pad");
+if (hzPad) {
+  hzPad.addEventListener("pointermove", (e) => {
+    const now = performance.now();
+    const batch = e.getCoalescedEvents ? e.getCoalescedEvents().length : 1;
+    for (let i = 0; i < batch; i++) hzEvents.push(now);
+    const cutoff = now - 500;
+    while (hzEvents.length && hzEvents[0] < cutoff) hzEvents.shift();
+    if (hzEvents.length >= 4) {
+      const spanMs = Math.max(20, now - hzEvents[0]);
+      const hz = Math.round((hzEvents.length / spanMs) * 1000);
+      hzPeak = Math.max(hzPeak, hz);
+      document.getElementById("mouse-hz-now").textContent = `${hz} Hz`;
+      document.getElementById("mouse-hz-peak").textContent = `${hzPeak} Hz`;
+    }
+  });
+}
+document.getElementById("btn-mouse-hz-reset").onclick = () => {
+  hzEvents = [];
+  hzPeak = 0;
+  document.getElementById("mouse-hz-now").textContent = "0 Hz";
+  document.getElementById("mouse-hz-peak").textContent = "0 Hz";
+};
 
 init();

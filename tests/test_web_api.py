@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 import unittest
 import urllib.request
@@ -85,11 +86,26 @@ class TestWebApi(unittest.TestCase):
             ("/", 'aria-live="polite"'),
             ("/", 'id="light-enabled"'),
             ("/", 'id="battery-pill"'),
+            ("/", 'id="btn-webhid-connect"'),
+            ("/", 'id="device-switcher"'),
+            ("/", 'id="view-keyboard"'),
+            ("/", 'id="tab-mouse"'),
+            ("/", 'id="panel-mouse"'),
             ("/style.css", "prefers-color-scheme: dark"),
             ("/style.css", "prefers-reduced-motion: reduce"),
             ("/style.css", "prefers-contrast: more"),
             ("/app.js", "renderMacroBuilder"),
             ("/app.js", "scheduleLightHotReload"),
+            ("/core/runtime_utils.js", "SingleFlightDebouncer"),
+            ("/core/hid_driver_base.js", "BaseMouseDriver"),
+            ("/core/plugin_manager.js", "DriverPluginManager"),
+            ("/core/sensor_codecs.js", "SensorCodecRegistry"),
+            ("/core/driver_registry.js", "DriverRegistry"),
+            ("/core/mouse_registry.js", "MouseRegistry"),
+            ("/drivers/sonix_hfd.js", "SonixHfdDriver"),
+            ("/drivers/via_qmk.js", "ViaQmkDriver"),
+            ("/drivers/mouse_compx.js", "CompxMouseDriver"),
+            ("/devices/index.json", "sonix-hfd-84"),
         ]:
             with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}") as resp:
                 self.assertEqual(resp.status, 200)
@@ -98,6 +114,16 @@ class TestWebApi(unittest.TestCase):
                 self.assertIn(marker, body)
                 if path == "/":
                     self.assertNotIn('id="btn-stage-light-toggle"', body)
+                    self.assertNotIn("北通国风", body)
+
+        # Ensure every document.getElementById("...") in app.js exists in index.html
+        html_body = urllib.request.urlopen(f"http://127.0.0.1:{self.port}/").read().decode("utf-8")
+        app_js = urllib.request.urlopen(f"http://127.0.0.1:{self.port}/app.js").read().decode("utf-8")
+        html_ids = re.findall(r'id="([^"]+)"', html_body)
+        self.assertEqual(len(html_ids), len(set(html_ids)), "Duplicate DOM IDs in index.html")
+        html_id_set = set(html_ids)
+        missing = sorted({m.group(1) for m in re.finditer(r'getElementById\("([^"]+)"\)', app_js)} - html_id_set)
+        self.assertEqual(missing, [], f"Missing DOM IDs referenced by app.js: {missing}")
 
 
 if __name__ == "__main__":

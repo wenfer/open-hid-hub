@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "北通国风 84 · 键盘控制台",
+        "title": "通用键鼠驱动控制台",
         "width": 1120,
         "height": 840,
         "minWidth": 860,

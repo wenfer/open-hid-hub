@@ -3,16 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>北通国风 84 · 键盘控制台</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>通用键鼠驱动控制台 · WebHID</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <h1 class="brand-title">北通国风 84</h1>
-      <span class="brand-sub">HFD80CP100 · V1.20</span>
+      <h1 class="brand-title" id="brand-title">通用键鼠驱动</h1>
+      <span class="brand-sub" id="brand-sub">键盘 (Sonix / VIA / QMK) · 鼠标 (Compx / HID)</span>
     </div>
-    <div class="topbar-status">
+    <nav class="device-switcher" id="device-switcher" role="tablist" aria-label="设备类型切换">
+      <button type="button" class="dev-switch-btn active" role="tab" id="nav-device-keyboard" aria-selected="true" aria-controls="view-keyboard" data-device="keyboard">键盘</button>
+      <button type="button" class="dev-switch-btn" role="tab" id="tab-mouse" aria-selected="false" aria-controls="panel-mouse" data-device="mouse">鼠标</button>
+    </nav>
+    <div class="topbar-status" id="topbar-keyboard-status">
+      <button type="button" class="btn primary compact-btn" id="btn-webhid-connect" title="连接任意有线或 2.4G 键盘并自动探测协议">连接键盘（自动识别）</button>
       <button type="button" class="mode-pill battery-btn" id="battery-pill" title="点击刷新键盘电量">
         <span class="status-icon" id="battery-icon" aria-hidden="true"></span>
         <span id="battery-text">电量检测中…</span>
@@ -26,6 +31,12 @@
         <span id="status-text">正在检测键盘…</span>
       </div>
     </div>
+    <div class="topbar-status" id="topbar-mouse-status" hidden>
+      <button type="button" class="btn primary compact-btn" id="btn-mouse-connect" title="连接任意有线或 2.4G 鼠标并自动探测协议">连接鼠标（自动识别）</button>
+      <span class="mode-pill is-win" id="mouse-fw-pill" hidden>FW --</span>
+      <button type="button" class="mode-pill battery-btn is-win" id="mouse-battery-pill" title="点击刷新鼠标电量与电压" hidden>电量未知</button>
+      <span class="status-pill is-warn" id="mouse-status-pill" role="status" aria-live="polite">未连接鼠标（预览模式）</span>
+    </div>
   </header>
 
   <main class="container">
@@ -35,25 +46,27 @@
       <button type="button" class="feedback-close" id="feedback-close" aria-label="关闭提示">×</button>
     </div>
 
-    <section class="kbd-stage" aria-label="键盘物理布局预览与选择">
-      <div class="stage-header">
-        <span class="stage-title" id="stage-hint">实时灯效预览</span>
-        <span class="stage-badge" id="stage-badge" hidden></span>
-      </div>
-      <div class="kbd-tray" id="kbd-tray">
-        <div class="kbd-canvas" id="kbd-canvas" role="group" aria-label="北通国风 84 物理键位图"></div>
-      </div>
-    </section>
+    <div id="view-keyboard">
+      <section class="kbd-stage" aria-label="键盘物理布局预览与选择">
+        <div class="stage-header">
+          <span class="stage-title" id="stage-hint">实时灯效预览</span>
+          <span class="stage-badge" id="stage-badge" hidden></span>
+        </div>
+        <div class="kbd-tray" id="kbd-tray">
+          <div class="kbd-canvas" id="kbd-canvas" role="group" aria-label="键盘物理键位图"></div>
+        </div>
+      </section>
 
-    <nav class="segmented-wrap" aria-label="功能分区">
-      <div class="segmented" id="tabs" role="tablist" aria-label="功能分区">
-        <button type="button" class="seg-btn active" role="tab" id="tab-light" aria-selected="true" aria-controls="panel-light" data-tab="light">灯效</button>
-        <button type="button" class="seg-btn" role="tab" id="tab-perkey" aria-selected="false" aria-controls="panel-perkey" tabindex="-1" data-tab="perkey">单键灯色</button>
-        <button type="button" class="seg-btn" role="tab" id="tab-keymap" aria-selected="false" aria-controls="panel-keymap" tabindex="-1" data-tab="keymap">按键映射</button>
-        <button type="button" class="seg-btn" role="tab" id="tab-macro" aria-selected="false" aria-controls="panel-macro" tabindex="-1" data-tab="macro">宏</button>
-        <button type="button" class="seg-btn" role="tab" id="tab-system" aria-selected="false" aria-controls="panel-system" tabindex="-1" data-tab="system">系统设置</button>
-      </div>
-    </nav>
+      <nav class="segmented-wrap" aria-label="功能分区">
+        <div class="segmented" id="tabs" role="tablist" aria-label="功能分区">
+          <button type="button" class="seg-btn active" role="tab" id="tab-light" aria-selected="true" aria-controls="panel-light" data-tab="light">灯效</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-perkey" aria-selected="false" aria-controls="panel-perkey" tabindex="-1" data-tab="perkey">单键灯色</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-keymap" aria-selected="false" aria-controls="panel-keymap" tabindex="-1" data-tab="keymap">按键映射</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-macro" aria-selected="false" aria-controls="panel-macro" tabindex="-1" data-tab="macro">宏</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-system" aria-selected="false" aria-controls="panel-system" tabindex="-1" data-tab="system">系统设置</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-inspector" aria-selected="false" aria-controls="panel-inspector" tabindex="-1" data-tab="inspector">HID 探测</button>
+        </div>
+      </nav>
 
     <section class="panel active" id="panel-light" role="tabpanel" aria-labelledby="tab-light">
       <div class="group-card">
@@ -268,8 +281,396 @@
         <button type="button" class="btn primary" id="btn-apply-settings">保存系统设置</button>
       </div>
     </section>
+
+    <section class="panel" id="panel-inspector" role="tabpanel" aria-labelledby="tab-inspector" hidden>
+      <div class="group-card">
+        <div class="setting-row">
+          <span class="row-label">通用设备接入</span>
+          <div class="row-control inline-controls">
+            <button type="button" class="btn primary" id="btn-webhid-any">探测任意 HID 键盘…</button>
+            <button type="button" class="btn" id="btn-import-via-json">导入 VIA JSON 配列…</button>
+            <input type="file" id="via-json-file" accept=".json" hidden>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="row-label">已授权接口</span>
+          <div class="row-control">
+            <pre class="packet-pre inline-pre" id="hid-collections-box">尚未通过 WebHID 连接任意设备。</pre>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label class="row-label" for="insp-type">报文测试</label>
+          <div class="row-control inline-controls">
+            <select id="insp-type">
+              <option value="output">Output Report (sendReport)</option>
+              <option value="feature">Feature Report (sendFeatureReport)</option>
+              <option value="get_feature">读取 Feature (receiveFeatureReport)</option>
+            </select>
+            <input type="number" id="insp-report-id" min="0" max="255" value="0" style="width:76px" aria-label="Report ID">
+          </div>
+        </div>
+        <div class="setting-row">
+          <label class="row-label" for="insp-hex">Hex 载荷</label>
+          <div class="row-control inline-controls">
+            <input type="text" id="insp-hex" placeholder="例如：20 01 00 ...（最多 64 字节）" style="min-width:260px;flex:1">
+            <button type="button" class="btn" id="btn-insp-send">发送测试</button>
+            <button type="button" class="btn" id="btn-insp-clear">清空日志</button>
+          </div>
+        </div>
+      </div>
+      <details class="inspector-details" open>
+        <summary>实时 Input / Feature 报文日志</summary>
+        <pre class="packet-pre" id="insp-log-box">等待设备事件…</pre>
+      </details>
+    </section>
+    </div>
+
+    <section class="device-view" id="panel-mouse" role="tabpanel" aria-labelledby="tab-mouse" hidden>
+      <section class="mouse-stage-card" aria-label="鼠标布局与回报率测速">
+        <div class="stage-header">
+          <span class="stage-title">鼠标按键分布与实时参数</span>
+          <div class="inline-controls">
+            <label class="switch-label">
+              <input type="checkbox" id="mouse-live-apply" role="switch" checked>
+              <span>即时生效</span>
+            </label>
+            <button type="button" class="btn compact-btn" id="btn-mouse-any">连接任意 HID 鼠标…</button>
+            <button type="button" class="btn compact-btn" id="btn-mouse-read">读取鼠标配置</button>
+          </div>
+        </div>
+        <div class="mouse-stage-grid">
+          <div class="mouse-diagram-card">
+            <svg viewBox="0 0 240 310" class="mouse-svg" aria-label="交互式鼠标按键分布图">
+              <rect x="44" y="18" width="152" height="274" rx="72" class="mouse-body-shell"/>
+              <path d="M44 126 H196" class="mouse-seam"/>
+              <path d="M120 18 V126" class="mouse-seam"/>
+              <g class="mouse-zone is-selected" data-mouse-btn="0" role="button" tabindex="0" aria-label="左键">
+                <path d="M46 90 C46 42 78 20 119 20 V124 H46 Z"/>
+                <text x="82" y="80">左键</text>
+              </g>
+              <g class="mouse-zone" data-mouse-btn="1" role="button" tabindex="0" aria-label="右键">
+                <path d="M121 20 C162 20 194 42 194 90 V124 H121 Z"/>
+                <text x="158" y="80">右键</text>
+              </g>
+              <g class="mouse-zone" data-mouse-btn="2" role="button" tabindex="0" aria-label="中键滚轮">
+                <rect x="110" y="42" width="20" height="44" rx="10"/>
+                <text x="120" y="110" class="mouse-zone-sub">中键</text>
+              </g>
+              <g class="mouse-zone" data-mouse-btn="5" role="button" tabindex="0" aria-label="DPI 键">
+                <rect x="111" y="136" width="18" height="26" rx="8"/>
+                <text x="120" y="180" class="mouse-zone-sub">DPI</text>
+              </g>
+              <circle cx="120" cy="212" r="7" id="mouse-dpi-led-dot" fill="#00ff00" stroke="var(--border)" stroke-width="1.5"/>
+              <g class="mouse-zone" data-mouse-btn="4" role="button" tabindex="0" aria-label="前进侧键">
+                <rect x="34" y="128" width="14" height="44" rx="6"/>
+                <text x="20" y="154" class="mouse-zone-sub">前</text>
+              </g>
+              <g class="mouse-zone" data-mouse-btn="3" role="button" tabindex="0" aria-label="后退侧键">
+                <rect x="34" y="180" width="14" height="44" rx="6"/>
+                <text x="20" y="206" class="mouse-zone-sub">后</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="mouse-stage-right">
+            <div class="mouse-telemetry-strip">
+              <div class="telemetry-chip">
+                <span class="telemetry-label">当前 DPI</span>
+                <span class="telemetry-val" id="mouse-summary-dpi">800 DPI</span>
+              </div>
+              <div class="telemetry-chip">
+                <span class="telemetry-label">回报率</span>
+                <span class="telemetry-val" id="mouse-summary-poll">1000 Hz</span>
+              </div>
+              <div class="telemetry-chip">
+                <span class="telemetry-label">性能模式</span>
+                <span class="telemetry-val" id="mouse-summary-mode">高性能 HP</span>
+              </div>
+            </div>
+
+            <div class="hz-pad" id="mouse-hz-pad" tabindex="0" aria-label="实时鼠标回报率测试区">
+              <div class="hz-value" id="mouse-hz-now">0 Hz</div>
+              <div class="hz-meta">峰值：<span id="mouse-hz-peak">0 Hz</span></div>
+              <p class="helper-text">在此区域内快速画圈移动鼠标，即可实时测算当前浏览器的实际回报率。</p>
+              <button type="button" class="btn compact-btn" id="btn-mouse-hz-reset">重置峰值</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <nav class="segmented-wrap" aria-label="鼠标功能分区">
+        <div class="segmented" id="mouse-tabs" role="tablist" aria-label="鼠标功能分区">
+          <button type="button" class="seg-btn mouse-seg-btn active" role="tab" aria-selected="true" aria-controls="mouse-panel-dpi" data-mouse-tab="dpi">DPI 设置</button>
+          <button type="button" class="seg-btn mouse-seg-btn" role="tab" aria-selected="false" aria-controls="mouse-panel-sensor" tabindex="-1" data-mouse-tab="sensor">性能与传感器</button>
+          <button type="button" class="seg-btn mouse-seg-btn" role="tab" aria-selected="false" aria-controls="mouse-panel-buttons" tabindex="-1" data-mouse-tab="buttons">按键自定义</button>
+          <button type="button" class="seg-btn mouse-seg-btn" role="tab" aria-selected="false" aria-controls="mouse-panel-macro" tabindex="-1" data-mouse-tab="macro">鼠标宏</button>
+          <button type="button" class="seg-btn mouse-seg-btn" role="tab" aria-selected="false" aria-controls="mouse-panel-profiles" tabindex="-1" data-mouse-tab="profiles">配置管理</button>
+        </div>
+      </nav>
+
+      <div class="mouse-subpanel active" id="mouse-panel-dpi" role="tabpanel">
+        <div class="group-card">
+          <div class="setting-row">
+            <span class="row-label">回报率 (Polling Rate)</span>
+            <div class="row-control">
+              <div class="pill-group" id="mouse-polling-pills" role="group" aria-label="回报率">
+                <button type="button" class="pill-option" data-poll="125">125 Hz</button>
+                <button type="button" class="pill-option" data-poll="250">250 Hz</button>
+                <button type="button" class="pill-option" data-poll="500">500 Hz</button>
+                <button type="button" class="pill-option active" data-poll="1000">1000 Hz</button>
+                <button type="button" class="pill-option" data-poll="2000">2000 Hz</button>
+                <button type="button" class="pill-option" data-poll="4000">4000 Hz</button>
+                <button type="button" class="pill-option" data-poll="8000">8000 Hz</button>
+              </div>
+              <input type="hidden" id="mouse-polling" value="1000">
+            </div>
+          </div>
+          <div class="setting-row">
+            <label class="row-label" for="mouse-dpi-count">DPI 档位与传感器</label>
+            <div class="row-control inline-controls">
+              <select id="mouse-dpi-count" aria-label="DPI 档位数量">
+                <option value="1">1 档</option>
+                <option value="2">2 档</option>
+                <option value="3">3 档</option>
+                <option value="4" selected>4 档</option>
+                <option value="5">5 档</option>
+                <option value="6">6 档</option>
+                <option value="7">7 档</option>
+                <option value="8">8 档</option>
+              </select>
+              <select id="mouse-active-dpi" aria-label="当前激活 DPI 档位"></select>
+              <select id="mouse-sensor-codec" aria-label="传感器 DPI 编码格式">
+                <option value="auto">传感器编码：自动识别</option>
+                <option value="paw3311">PAW3311 / PAW3395SE</option>
+                <option value="paw3395">PAW3395 / PAW3950</option>
+              </select>
+              <label class="switch-label">
+                <input type="checkbox" id="mouse-xy-independent" role="switch">
+                <span>独立 X / Y 轴 DPI</span>
+              </label>
+            </div>
+          </div>
+          <div class="dpi-list" id="mouse-dpi-list"></div>
+        </div>
+      </div>
+
+      <div class="mouse-subpanel" id="mouse-panel-sensor" role="tabpanel" hidden>
+        <div class="group-card">
+          <div class="setting-row">
+            <span class="row-label">性能模式</span>
+            <div class="row-control">
+              <div class="pill-group" id="mouse-perf-mode" role="group" aria-label="性能模式">
+                <button type="button" class="pill-option" data-perf="lp">常规 / 低功耗 (LP)</button>
+                <button type="button" class="pill-option active" data-perf="hp">高性能 (HP)</button>
+                <button type="button" class="pill-option" data-perf="competitive">竞技模式</button>
+              </div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="row-label">静默高度 (LOD)</span>
+            <div class="row-control">
+              <div class="pill-group" id="mouse-lod-pills" role="group" aria-label="静默高度">
+                <button type="button" class="pill-option" data-lod="0.7">0.7 mm</button>
+                <button type="button" class="pill-option active" data-lod="1">1.0 mm</button>
+                <button type="button" class="pill-option" data-lod="2">2.0 mm</button>
+              </div>
+              <input type="hidden" id="mouse-lod" value="1">
+            </div>
+          </div>
+          <div class="setting-row">
+            <label class="row-label" for="mouse-debounce">按键防抖延迟 <span class="mono-val" id="mouse-debounce-val">8</span> ms</label>
+            <div class="row-control inline-controls">
+              <input type="range" id="mouse-debounce" min="0" max="20" step="1" value="8">
+              <div class="pill-group" id="mouse-debounce-presets">
+                <button type="button" class="pill-option" data-deb="0">0ms</button>
+                <button type="button" class="pill-option" data-deb="2">2ms</button>
+                <button type="button" class="pill-option" data-deb="4">4ms</button>
+                <button type="button" class="pill-option active" data-deb="8">8ms</button>
+                <button type="button" class="pill-option" data-deb="12">12ms</button>
+              </div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label class="row-label" for="mouse-sleep">无线休眠时间</label>
+            <div class="row-control inline-controls">
+              <select id="mouse-sleep">
+                <option value="10">10 秒</option>
+                <option value="30">30 秒</option>
+                <option value="60" selected>1 分钟</option>
+                <option value="120">2 分钟</option>
+                <option value="300">5 分钟</option>
+                <option value="600">10 分钟</option>
+                <option value="1800">30 分钟</option>
+              </select>
+              <label class="muted-note" for="mouse-deep-sleep">深度休眠</label>
+              <select id="mouse-deep-sleep">
+                <option value="3">3 分钟</option>
+                <option value="6" selected>6 分钟</option>
+                <option value="10">10 分钟</option>
+                <option value="15">15 分钟</option>
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="row-label">传感器高级特性</span>
+            <div class="row-control inline-controls">
+              <label class="switch-label"><input type="checkbox" id="mouse-motionsync" role="switch" checked><span>Motion Sync</span></label>
+              <label class="switch-label"><input type="checkbox" id="mouse-anglesnap" role="switch"><span>直线修正</span></label>
+              <label class="switch-label"><input type="checkbox" id="mouse-ripple" role="switch"><span>波纹控制</span></label>
+              <label class="switch-label"><input type="checkbox" id="mouse-led-off-moving" role="switch"><span>移动熄灯</span></label>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label class="row-label" for="mouse-dpiled-mode">DPI 指示灯效</label>
+            <div class="row-control inline-controls">
+              <select id="mouse-dpiled-mode">
+                <option value="0">关闭</option>
+                <option value="1" selected>常亮</option>
+                <option value="2">呼吸</option>
+              </select>
+              <label class="muted-note" for="mouse-dpiled-bri">亮度</label>
+              <input type="range" id="mouse-dpiled-bri" min="0" max="255" value="128" style="width:110px">
+              <label class="muted-note" for="mouse-dpiled-speed">速度</label>
+              <input type="range" id="mouse-dpiled-speed" min="1" max="5" value="3" style="width:90px">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mouse-subpanel" id="mouse-panel-buttons" role="tabpanel" hidden>
+        <div class="group-card">
+          <div class="setting-row">
+            <span class="row-label">当前选中 · <strong id="mouse-selected-btn">左键</strong></span>
+            <div class="row-control inline-controls">
+              <select id="mouse-btn-category" aria-label="按键功能分类">
+                <option value="preset">鼠标 / DPI / 系统预设</option>
+                <option value="fire">火力连点</option>
+                <option value="combo">键盘按键与组合键</option>
+                <option value="media">多媒体功能</option>
+                <option value="macro">绑定鼠标宏</option>
+              </select>
+            </div>
+          </div>
+          <div class="setting-row" id="mouse-btn-detail">
+            <span class="row-label">功能参数</span>
+            <div class="row-control inline-controls">
+              <select id="mouse-btn-action"></select>
+              <span id="mouse-btn-fire-group" class="inline-controls" hidden>
+                <label class="muted-note" for="mouse-fire-count">连点次数</label>
+                <input type="number" id="mouse-fire-count" min="2" max="255" value="3" style="width:68px">
+                <label class="muted-note" for="mouse-fire-delay">间隔 (ms)</label>
+                <input type="number" id="mouse-fire-delay" min="5" max="255" value="40" style="width:72px">
+              </span>
+              <span id="mouse-btn-combo-group" class="inline-controls" hidden>
+                <input type="text" id="mouse-combo-input" placeholder="如 CTRL+C / ALT+TAB / F5" style="min-width:190px">
+              </span>
+              <span id="mouse-btn-media-group" class="inline-controls" hidden>
+                <select id="mouse-media-select"></select>
+              </span>
+              <span id="mouse-btn-macro-group" class="inline-controls" hidden>
+                <select id="mouse-bind-macro-slot">
+                  <option value="0">宏槽位 1</option>
+                  <option value="1">宏槽位 2</option>
+                  <option value="2">宏槽位 3</option>
+                  <option value="3">宏槽位 4</option>
+                  <option value="4">宏槽位 5</option>
+                  <option value="5">宏槽位 6</option>
+                  <option value="6">宏槽位 7</option>
+                  <option value="7">宏槽位 8</option>
+                </select>
+                <select id="mouse-bind-macro-repeat">
+                  <option value="254">按住循环</option>
+                  <option value="1">触发一次</option>
+                  <option value="255">按下切换循环</option>
+                  <option value="3">循环 3 次</option>
+                </select>
+              </span>
+              <button type="button" class="btn primary compact-btn" id="btn-mouse-stage-btn">应用到此按键</button>
+            </div>
+          </div>
+        </div>
+        <div class="mouse-btn-summary" id="mouse-btn-summary"></div>
+      </div>
+
+      <div class="mouse-subpanel" id="mouse-panel-macro" role="tabpanel" hidden>
+        <div class="group-card">
+          <div class="setting-row">
+            <label class="row-label" for="mouse-macro-slot">宏槽位与名称</label>
+            <div class="row-control inline-controls">
+              <select id="mouse-macro-slot">
+                <option value="0">宏槽位 1</option>
+                <option value="1">宏槽位 2</option>
+                <option value="2">宏槽位 3</option>
+                <option value="3">宏槽位 4</option>
+                <option value="4">宏槽位 5</option>
+                <option value="5">宏槽位 6</option>
+                <option value="6">宏槽位 7</option>
+                <option value="7">宏槽位 8</option>
+              </select>
+              <input type="text" id="mouse-macro-name" placeholder="宏名称" value="Macro 1" style="width:140px">
+              <button type="button" class="btn compact-btn" id="btn-mouse-macro-read">从鼠标读取</button>
+              <button type="button" class="btn compact-btn" id="btn-mouse-macro-add-mouse">+ 鼠标点击</button>
+              <button type="button" class="btn compact-btn" id="btn-mouse-macro-add-key">+ 键盘按键</button>
+              <button type="button" class="btn compact-btn" id="btn-mouse-macro-clear">清空</button>
+            </div>
+          </div>
+        </div>
+        <div class="macro-list" id="mouse-macro-steps"></div>
+        <div class="panel-footer">
+          <button type="button" class="btn primary" id="btn-mouse-macro-write">写入宏到鼠标 EEPROM</button>
+        </div>
+      </div>
+
+      <div class="mouse-subpanel" id="mouse-panel-profiles" role="tabpanel" hidden>
+        <div class="group-card">
+          <div class="setting-row">
+            <span class="row-label">配置方案槽位</span>
+            <div class="row-control">
+              <div class="pill-group" id="mouse-profile-slots" role="group" aria-label="鼠标配置方案">
+                <button type="button" class="pill-option active" data-slot="0">配置 1</button>
+                <button type="button" class="pill-option" data-slot="1">配置 2</button>
+                <button type="button" class="pill-option" data-slot="2">配置 3</button>
+                <button type="button" class="pill-option" data-slot="3">配置 4</button>
+              </div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="row-label">配置导入与重置</span>
+            <div class="row-control inline-controls">
+              <button type="button" class="btn" id="btn-mouse-export">导出鼠标配置…</button>
+              <button type="button" class="btn" id="btn-mouse-import">导入鼠标配置…</button>
+              <input type="file" id="mouse-import-file" accept=".json" hidden>
+              <button type="button" class="btn danger" id="btn-mouse-factory-reset">硬件恢复出厂…</button>
+            </div>
+          </div>
+        </div>
+        <div class="info-card" id="mouse-linux-guide">
+          <div class="info-card-body">
+            提示：已内置 Compx 公版协议（<code>0x373B</code> / <code>0x3554</code>，兼容 ATK / VXE / PAW3311·3395·3950）及通用 HID 鼠标；Linux 浏览器直连鼠标需先运行一次 <code>sudo bash scripts/install_linux_rules.sh</code> 授权。
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <button type="button" class="btn" id="btn-mouse-reset">恢复默认参数</button>
+        <button type="button" class="btn primary" id="btn-mouse-apply">写入鼠标配置</button>
+      </div>
+    </section>
   </main>
 
-  <script src="/app.js"></script>
+  <script src="./core/runtime_utils.js"></script>
+  <script src="./core/hid_driver_base.js"></script>
+  <script src="./core/plugin_manager.js"></script>
+  <script src="./core/sensor_codecs.js"></script>
+  <script src="./core/keycodes.js"></script>
+  <script src="./core/via_layout.js"></script>
+  <script src="./drivers/sonix_hfd.js"></script>
+  <script src="./drivers/via_qmk.js"></script>
+  <script src="./drivers/generic_hid.js"></script>
+  <script src="./core/driver_registry.js"></script>
+  <script src="./drivers/mouse_compx.js"></script>
+  <script src="./drivers/mouse_generic.js"></script>
+  <script src="./core/mouse_registry.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

@@ -1,0 +1,23 @@
+{
+  "devices": [
+    {
+      "id": "sonix-hfd-84",
+      "category": "keyboard",
+      "name": "Sonix/HFD 84 三模机械键盘",
+      "vid": "0x05AC",
+      "pid": "0x024F",
+      "driver": "sonix_hfd",
+      "profilePath": "./devices/sonix-hfd-84.json"
+    },
+    {
+      "id": "atk-a9-compx",
+      "category": "mouse",
+      "name": "ATK A9 / Compx 无线鼠标",
+      "vid": "0x373B",
+      "pid": "0x10C9",
+      "usagePage": "0xFF02",
+      "driver": "compx_mouse",
+      "sensorCodec": "paw3311"
+    }
+  ]
+}

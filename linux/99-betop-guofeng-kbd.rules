@@ -1,2 +1,4 @@
-# Betop Guofeng 84 (05ac:024f) non-root hidraw access rules
+# Sonix/HFD keyboards (05ac:024f) & Compx gaming mice (373b/3554) non-root hidraw access rules
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="024f", GROUP="users", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373b", GROUP="users", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", GROUP="users", MODE="0660", TAG+="uaccess"

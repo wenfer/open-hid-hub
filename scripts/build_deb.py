@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a standalone Linux .deb package for the Betop Guofeng 84 Tauri desktop app."""
+"""Build a standalone Linux .deb package for the open-source Tauri peripheral console."""
 
 from __future__ import annotations
 
@@ -45,11 +45,11 @@ def main() -> None:
     (apps_dir / "betop-kbd.desktop").write_text(
         "[Desktop Entry]\n"
         "Categories=Utility;HardwareSettings;\n"
-        "Comment=北通国风 84 三模机械键盘控制台 (USB / 2.4G)\n"
+        "Comment=开源跨平台键鼠驱动控制台 (USB / 2.4G / WebHID)\n"
         "Exec=betop-kbd\n"
         "Icon=betop-kbd\n"
-        "Name=北通国风 84 键盘控制台\n"
-        "Name[en]=Betop Guofeng 84 Console\n"
+        "Name=通用键鼠驱动控制台\n"
+        "Name[en]=Open Peripherals Console\n"
         "Terminal=false\n"
         "Type=Application\n",
         encoding="utf-8",
@@ -91,7 +91,7 @@ def main() -> None:
         f"Installed-Size: {installed_kb}\n"
         f"Depends: libwebkit2gtk-4.1-0, libgtk-3-0\n"
         f"Recommends: udev\n"
-        f"Description: Betop Guofeng 84 tri-mode mechanical keyboard driver and console\n"
+        f"Description: Open-source cross-platform HID peripheral driver and console\n"
         f" Native Tauri desktop console with USB (0xFF13) and 2.4G (0xFF60) HID\n"
         f" support, plus udev hidraw permissions and hid_apple fnmode=2 fix.\n",
         encoding="utf-8",

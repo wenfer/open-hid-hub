@@ -1,4 +1,4 @@
-"""Pure-stdlib local Web UI and REST API server for Betop Guofeng 84."""
+"""Pure-stdlib local Web UI and REST API server for open-source HID peripheral console."""
 
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def make_handler(state: AppState) -> type[BaseHTTPRequestHandler]:
                 body = json.dumps(state.profile, ensure_ascii=False, indent=2).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Disposition", 'attachment; filename="betop84-profile.json"')
+                self.send_header("Content-Disposition", 'attachment; filename="peripheral-profile.json"')
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -322,7 +322,7 @@ def serve_web_ui(host: str = "127.0.0.1", port: int = 8765, force_mock: bool = F
     """Run local Web UI server until interrupted."""
     server = create_server(host=host, port=port, force_mock=force_mock)
     actual_port = server.server_address[1]
-    print(f"北通国风 84 驱动面板已启动: http://{host}:{actual_port}")
+    print(f"通用键鼠驱动面板已启动: http://{host}:{actual_port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

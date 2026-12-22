@@ -51,6 +51,6 @@ jobs:
           projectPath: desktop
           args: ${{ matrix.args }}
           tagName: v__VERSION__
-          releaseName: "Betop Guofeng 84 Driver v__VERSION__"
+          releaseName: "Open Peripherals Driver v__VERSION__"
           releaseDraft: true
           prerelease: false

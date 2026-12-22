@@ -1,4 +1,4 @@
-"""Command-line interface for Betop Guofeng 84 keyboard driver."""
+"""Command-line interface for open-source Sonix/HFD keyboard driver."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _open_client(dry_run: bool, delay_ms: int | None = None) -> tuple[BetopKeybo
         return BetopKeyboardClient(mock, layout, delay_ms=0 if delay_ms is None else delay_ms), mock
     dev = find_vendor_device()
     if dev is None:
-        raise RuntimeError("未检测到北通国风 84 (05ac:024f, 0xFF13/0xFF60) 设备。请确认有线或 2.4G 已接入。")
+        raise RuntimeError("未检测到支持的 Sonix/HFD (05ac:024f, 0xFF13/0xFF60) 设备。请确认有线或 2.4G 已接入。")
     transport = LinuxHidrawTransport(
         dev.hidraw_path,
         use_output_report=not dev.has_feature,
@@ -49,7 +49,7 @@ def cmd_detect(_args: argparse.Namespace) -> int:
     devices = enumerate_devices()
     fnmode = get_hid_apple_fnmode()
     sys_mode = get_system_mode_info()
-    print("=== 检测到的北通国风 84 (05ac:024f) HID 接口 ===")
+    print("=== 检测到的 Sonix/HFD (05ac:024f) HID 接口 ===")
     if not devices:
         print("未发现 05ac:024f 设备。")
     for d in devices:
@@ -204,7 +204,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="betop-kbd", description="北通国风 84 三模键盘自维护驱动工具")
+    p = argparse.ArgumentParser(prog="betop-kbd", description="开源跨平台键鼠驱动与控制台工具")
     sub = p.add_subparsers(dest="subcmd", required=True)
 
     s_det = sub.add_parser("detect", help="检测键盘 HID 接口与权限状态")

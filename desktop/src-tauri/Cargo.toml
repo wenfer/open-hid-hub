@@ -1,7 +1,7 @@
 [package]
 name = "betop-kbd"
 version = "0.1.0"
-description = "Self-maintained cross-platform HID driver for Betop Guofeng 84 (HFD80CP100/SN32F290)"
+description = "Open-source cross-platform HID driver and desktop console for keyboards and mice"
 authors = ["betop-kbd contributors"]
 edition = "2021"
 

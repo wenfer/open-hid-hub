@@ -2,7 +2,7 @@
   "name": "betop-kbd-desktop",
   "private": true,
   "version": "0.1.0",
-  "description": "Cross-platform Tauri v2 desktop driver for Betop Guofeng 84",
+  "description": "Cross-platform Tauri v2 desktop console for keyboards and mice",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
